@@ -407,7 +407,7 @@ int startServer(const ServerLaunchOptions &launchOpts) {
     registry->setAudioControl(std::make_unique<AudioControlService>());
     registry->setMediaControl(std::make_unique<MediaControlService>(*registry->audioControl()));
     registry->setScriptDb(std::make_unique<ScriptCommandService>());
-    registry->setBrowserExtension(std::make_unique<BrowserExtensionService>());
+    registry->setBrowserExtension(std::make_unique<BrowserExtensionService>(registry->windowManager()));
     registry->setWindowMaterialManager(std::make_unique<WindowMaterialManager>());
     WindowMaterial::setManager(registry->windowMaterialManager());
     registry->setShortcutInhibitManager(std::make_unique<ShortcutInhibitManager>());

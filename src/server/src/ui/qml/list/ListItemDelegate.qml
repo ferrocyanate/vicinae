@@ -85,7 +85,7 @@ SelectableDelegate {
                 width: Math.min(implicitWidth, Math.max(0, textRow.availableForText - titleText.width - textRow.spacing))
                 text: root.itemSubtitle
                 color: root.selected ? root.appearance.selectedSecondaryText : root.hovered ? root.appearance.hoveredSecondaryText : Theme.textMuted
-                font.pointSize: Theme.regularFontSize
+                font.pointSize: Theme.smallerFontSize
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -101,11 +101,11 @@ SelectableDelegate {
 
             ShortcutBadge {
                 id: shortcutBadge
-                visible: root.itemShortcutTokens.length > 0
+                visible: Boolean(root.itemShortcutTokens && root.itemShortcutTokens.length > 0)
                 anchors.left: aliasBadge.visible ? aliasBadge.right : (subtitleText.visible ? subtitleText.right : titleText.right)
                 anchors.leftMargin: visible ? textRow.spacing + textRow.shortcutLeadingSpace : 0
                 anchors.verticalCenter: parent.verticalCenter
-                tokens: root.itemShortcutTokens
+                tokens: root.itemShortcutTokens || []
             }
         }
 

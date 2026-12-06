@@ -477,13 +477,16 @@ ipc_gen::Result<void>::Future IpcService::browserInit(ipc_gen::BrowserInitReques
     qWarning() << "Browser extension in" << req.name.c_str() << "is too old, it needs to be updated";
   }
 
-  m_ctx.services->browserExtension()->registerBrowser({.id = req.id,
-                                                       .name = req.name,
-                                                       .engine = req.engine,
-                                                       .version = req.version,
-                                                       .permissions = req.permissions,
-                                                       .optionalPermissions = req.optionalPermissions,
-                                                       .peer = std::move(peer)});
+  m_ctx.services->browserExtension()->registerBrowser({
+      .id = req.id,
+      .name = req.name,
+      .engine = req.engine,
+      .version = req.version,
+      .permissions = req.permissions,
+      .optionalPermissions = req.optionalPermissions,
+      .peer = std::move(peer),
+      .protocolVersion = req.protocolVersion.value_or(2),
+  });
   m_browser = std::move(req);
 
   return ipc_gen::Result<void>::ok();
@@ -493,6 +496,66 @@ ipc_gen::Result<void>::Future IpcService::browserTabsChanged(std::vector<ipc_gen
   if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
 
   m_ctx.services->browserExtension()->setTabs(m_browser->id, tabs);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future IpcService::browserTabDelta(ipc_gen::BrowserTabDelta delta) {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->applyTabDelta(m_browser->id, std::move(delta));
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future
+IpcService::browserWindowsChanged(std::vector<ipc_gen::BrowserWindowInfo> windows) {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->setWindows(m_browser->id, windows);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future
+IpcService::browserTabGroupsChanged(std::vector<ipc_gen::BrowserTabGroupInfo> groups) {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->setTabGroups(m_browser->id, groups);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future
+IpcService::browserDownloadsChanged(std::vector<ipc_gen::BrowserDownloadInfo> downloads) {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->setDownloads(m_browser->id, downloads);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future IpcService::browserBookmarksChanged() {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->invalidateBookmarks(m_browser->id);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future IpcService::browserSessionsChanged() {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->invalidateSessions(m_browser->id);
+
+  return ipc_gen::Result<void>::ok();
+}
+
+ipc_gen::Result<void>::Future
+IpcService::browserMediaChanged(std::vector<ipc_gen::BrowserMediaItemInfo> items) {
+  if (!m_browser) return ipc_gen::Result<void>::fail("Only browser extensions can do this");
+
+  m_ctx.services->browserExtension()->setMediaSessionsPush(m_browser->id, items);
 
   return ipc_gen::Result<void>::ok();
 }

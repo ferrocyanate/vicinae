@@ -30,6 +30,17 @@ public:
   ipc_gen::Result<ipc_gen::DMenuResponse>::Future dmenu(ipc_gen::DMenuRequest req) override;
   ipc_gen::Result<void>::Future browserInit(ipc_gen::BrowserInitRequest req) override;
   ipc_gen::Result<void>::Future browserTabsChanged(std::vector<ipc_gen::BrowserTabInfo> tabs) override;
+  ipc_gen::Result<void>::Future browserTabDelta(ipc_gen::BrowserTabDelta delta) override;
+  ipc_gen::Result<void>::Future
+  browserWindowsChanged(std::vector<ipc_gen::BrowserWindowInfo> windows) override;
+  ipc_gen::Result<void>::Future
+  browserTabGroupsChanged(std::vector<ipc_gen::BrowserTabGroupInfo> groups) override;
+  ipc_gen::Result<void>::Future
+  browserDownloadsChanged(std::vector<ipc_gen::BrowserDownloadInfo> downloads) override;
+  ipc_gen::Result<void>::Future browserBookmarksChanged() override;
+  ipc_gen::Result<void>::Future browserSessionsChanged() override;
+  ipc_gen::Result<void>::Future
+  browserMediaChanged(std::vector<ipc_gen::BrowserMediaItemInfo> items) override;
   ipc_gen::Result<void>::Future browserPermissionsChanged(std::vector<std::string> permissions) override;
   ipc_gen::Result<std::vector<ipc_gen::FileResult>>::Future fsQuery(std::string q,
                                                                     ipc_gen::FsQueryParams params) override;

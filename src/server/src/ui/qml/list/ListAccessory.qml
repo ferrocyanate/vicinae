@@ -16,6 +16,7 @@ Rectangle {
     implicitHeight: contentRow.implicitHeight + (fill ? 6 : 0)
 
     readonly property color _resolvedColor: accentColor !== "" ? accentColor : Theme.textMuted
+    readonly property int _iconSize: root.text === "" ? 18 : 14
 
     Row {
         id: contentRow
@@ -25,8 +26,8 @@ Rectangle {
         ViciImage {
             visible: root.icon !== ""
             source: root.icon
-            width: 14
-            height: 14
+            width: root._iconSize
+            height: root._iconSize
             anchors.verticalCenter: parent.verticalCenter
         }
 

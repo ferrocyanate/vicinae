@@ -28,9 +28,13 @@ signals:
 public:
   QUrl qmlComponentUrl() const override;
   QUrl qmlSearchAccessoryUrl() const override;
+  QString initialNavigationTitle() const override;
+  ImageURL initialNavigationIcon() const override;
   QVariantMap qmlProperties() override;
   void initialize() override;
   void loadInitialData() override;
+  void textChanged(const QString &text) override;
+  bool inputFilter(QKeyEvent *event) override;
 
   CompletionModel *folderFilterModel() { return &m_folderFilterModel; }
   QString currentFolderFilter() const;
@@ -51,14 +55,20 @@ private:
   void handleBrowsersChanged();
   void reload();
   void rebuildFolderFilter();
-  void applyFolderFilter();
+  void applyFolderFilter(bool preserveSelection = true);
+  void updateHeaderAndPlaceholder();
+  void goBackFolder();
+  void enterFolder(const BrowserBookmark &folder);
   void toggleDetail();
 
   BrowserBookmarksSection m_section;
   CompletionModel m_folderFilterModel{this};
   std::vector<BrowserBookmark> m_bookmarks;
   std::optional<std::vector<std::string>> m_folderFilter;
+  std::optional<std::vector<std::string>> m_redirectedFolder;
   Access m_access = Access::Granted;
   std::optional<BrowserBookmark> m_selected;
+  QString m_query;
   bool m_detailVisible = false;
+  bool m_autoRedirectApplied = false;
 };

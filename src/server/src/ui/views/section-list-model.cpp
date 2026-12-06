@@ -44,6 +44,10 @@ void SectionListModel::setSelectFirstOnReset(bool value) {
 
 void SectionListModel::rebuild() { rebuildFlatList(); }
 
+void SectionListModel::refreshVisibleAccessories() {
+  if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {Accessory});
+}
+
 void SectionListModel::setFilter(const QString &text) {
   m_filterText = text;
   auto query = text.toStdString();

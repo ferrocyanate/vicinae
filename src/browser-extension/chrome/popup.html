@@ -5,8 +5,8 @@
   <title>Vicinae</title>
   <style>
     body {
-      width: 200px;
-      padding: 20px;
+      width: 240px;
+      padding: 18px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       text-align: center;
       margin: 0;
@@ -19,8 +19,8 @@
     }
 
     .logo {
-      width: 64px;
-      height: 64px;
+      width: 56px;
+      height: 56px;
     }
 
     .status-pin {
@@ -34,17 +34,9 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
 
-    .status-pin.connected {
-      background: #22c55e;
-    }
-
-    .status-pin.disconnected {
-      background: #f59e0b;
-    }
-
-    .status-pin.error {
-      background: #ef4444;
-    }
+    .status-pin.connected { background: #22c55e; }
+    .status-pin.disconnected { background: #f59e0b; }
+    .status-pin.error { background: #ef4444; }
 
     .title {
       font-size: 16px;
@@ -59,13 +51,8 @@
       margin: 0;
     }
 
-    .status-text.connected {
-      color: #22c55e;
-    }
-
-    .status-text.error {
-      color: #ef4444;
-    }
+    .status-text.connected { color: #22c55e; }
+    .status-text.error { color: #ef4444; }
 
     #toggleBtn {
       display: block;
@@ -80,24 +67,27 @@
       color: white;
     }
 
-    #toggleBtn.disconnect {
-      background: #ef4444;
+    #toggleBtn.disconnect { background: #ef4444; }
+    #toggleBtn.disconnect:hover { background: #dc2626; }
+    #toggleBtn.connect { background: #22c55e; }
+    #toggleBtn.connect:hover { background: #16a34a; }
+
+    .profile-row {
+      margin-top: 12px;
+      text-align: left;
     }
 
-    #toggleBtn.disconnect:hover {
-      background: #dc2626;
-    }
-
-    #toggleBtn.connect {
-      background: #22c55e;
-    }
-
-    #toggleBtn.connect:hover {
-      background: #16a34a;
+    .profile-row input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 5px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 12px;
     }
 
     .permissions {
-      margin-top: 16px;
+      margin-top: 14px;
       padding-top: 12px;
       border-top: 1px solid #e5e7eb;
       text-align: left;
@@ -117,6 +107,7 @@
       justify-content: space-between;
       font-size: 12px;
       color: #1f2937;
+      padding: 2px 0;
       cursor: pointer;
     }
   </style>
@@ -130,16 +121,19 @@
   <p id="statusText" class="status-text">Connecting...</p>
   <button id="toggleBtn" class="connect">Connect</button>
 
+  <div class="profile-row">
+    <p class="permissions-title">Profile Label (Optional)</p>
+    <input type="text" id="profileLabelInput" placeholder="e.g. Work, Personal">
+  </div>
+
   <div class="permissions">
     <p class="permissions-title">Permissions</p>
-    <label class="permission">
-      Bookmarks
-      <input type="checkbox" id="bookmarksToggle">
-    </label>
-    <label class="permission">
-      History
-      <input type="checkbox" id="historyToggle">
-    </label>
+    <label class="permission">Bookmarks <input type="checkbox" id="bookmarksToggle"></label>
+    <label class="permission">History <input type="checkbox" id="historyToggle"></label>
+    <label class="permission">Downloads <input type="checkbox" id="downloadsToggle"></label>
+    <label class="permission">Recently Closed <input type="checkbox" id="sessionsToggle"></label>
+    <label class="permission">Reading List <input type="checkbox" id="readingListToggle"></label>
+    <label class="permission">Media &amp; Page Search <input type="checkbox" id="allUrlsToggle"></label>
   </div>
 
   <script src="popup.js"></script>

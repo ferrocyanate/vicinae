@@ -232,12 +232,16 @@ void installNativeHostManifests() {
   }
 #endif
 
+  std::vector<std::string> allowedOrigins = {std::format("chrome-extension://{}/", CHROME_EXTENSION_ID)};
+  constexpr std::string_view STORE_EXT_ORIGIN = "chrome-extension://kcmipingpfbohfjckomimmahknoddnke/";
+  if (allowedOrigins.front() != STORE_EXT_ORIGIN) { allowedOrigins.emplace_back(STORE_EXT_ORIGIN); }
+
   const ChromiumManifest chromium{
       .name = NATIVE_MESSAGING_HOST,
       .description = MANIFEST_DESCRIPTION,
       .path = bin->string(),
       .type = "stdio",
-      .allowed_origins = {std::format("chrome-extension://{}/", CHROME_EXTENSION_ID)},
+      .allowed_origins = std::move(allowedOrigins),
   };
   const GeckoManifest gecko{
       .name = NATIVE_MESSAGING_HOST,

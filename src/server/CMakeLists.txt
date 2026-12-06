@@ -233,6 +233,8 @@ set(SRCS
 
 	src/actions/app-actions.hpp
 	src/actions/app-actions.cpp
+	src/actions/browser-tab-actions.hpp
+	src/actions/browser-tab-actions.cpp
 	src/actions/save-as-action.hpp
 	src/actions/save-as-action.cpp
 	
@@ -393,6 +395,35 @@ set(SRCS
 	src/builtins/browser/browser-tabs-model.cpp
 	src/builtins/browser/browser-tabs-view-host.hpp
 	src/builtins/browser/browser-tabs-view-host.cpp
+	src/builtins/browser/browser-hub-actions.hpp
+	src/builtins/browser/browser-hub-actions.cpp
+	src/builtins/browser/browser-sub-views.hpp
+	src/builtins/browser/browser-sub-views.cpp
+	src/builtins/browser/browser-preferences.hpp
+	src/builtins/browser/browser-permission-guard.hpp
+	src/builtins/browser/browser-permission-guard.cpp
+	src/builtins/browser/browser-prompt-form-view-host.hpp
+	src/builtins/browser/browser-prompt-form-view-host.cpp
+	src/builtins/browser/web-suggest-client.hpp
+	src/builtins/browser/web-suggest-client.cpp
+	src/builtins/browser/lucky-resolver.hpp
+	src/builtins/browser/lucky-resolver.cpp
+	src/builtins/browser/browser-shortcuts-registry.hpp
+	src/builtins/browser/browser-shortcuts-registry.cpp
+	src/builtins/browser/browser-icons-registry.hpp
+	src/builtins/browser/browser-icons-registry.cpp
+	src/builtins/browser/browser-icons-ui.hpp
+	src/builtins/browser/browser-icons-ui.cpp
+	src/builtins/browser/browser-shortcuts-view-host.hpp
+	src/builtins/browser/browser-shortcuts-view-host.cpp
+	src/builtins/browser/browser-windows-view-host.hpp
+	src/builtins/browser/browser-windows-view-host.cpp
+	src/builtins/browser/browser-media-view-host.hpp
+	src/builtins/browser/browser-media-view-host.cpp
+	src/builtins/browser/browser-downloads-view-host.hpp
+	src/builtins/browser/browser-downloads-view-host.cpp
+	src/builtins/browser/browser-sessions-view-host.hpp
+	src/builtins/browser/browser-sessions-view-host.cpp
 	src/builtins/browser/browser-bookmarks-model.hpp
 	src/builtins/browser/browser-bookmarks-model.cpp
 	src/builtins/browser/browser-bookmarks-view-host.hpp
@@ -610,6 +641,11 @@ set(SRCS
 	src/services/selection/abstract-selection-service.hpp
 	src/services/selection/dummy-selection-service.hpp
 	src/services/browser-extension-service.hpp
+	src/services/browser-extension-service.cpp
+	src/services/browser-extension/url-utils.hpp
+	src/services/browser-extension/url-utils.cpp
+	src/services/browser-extension/local-state-store.hpp
+	src/services/browser-extension/local-state-store.cpp
 
 	src/internal/program-db/program-db.hpp
 	src/internal/program-db/program-db.cpp
@@ -1541,6 +1577,8 @@ set(VICINAE_QML_FILES
 	src/ui/qml/views/FontDemoView.qml
 	src/ui/qml/accessories/CategoryFilterAccessory.qml
 	src/ui/qml/accessories/BookmarkFolderFilterAccessory.qml
+	src/ui/qml/accessories/BrowserScopeFilterAccessory.qml
+	src/ui/qml/accessories/PageInputFilterAccessory.qml
 	src/ui/qml/views/ExtensionFormView.qml
 	src/ui/qml/form/FormFilePicker.qml
 	src/ui/qml/form/FormAppSelector.qml
@@ -1551,7 +1589,14 @@ set(VICINAE_QML_FILES
 	src/ui/qml/launcher/HorizontalLoadingBar.qml
 	src/ui/qml/views/SearchFilesView.qml
 	src/ui/qml/views/BrowserBookmarksView.qml
+	src/ui/qml/views/BrowserTabsView.qml
+	src/ui/qml/views/BrowserShortcutsView.qml
+	src/ui/qml/views/BrowserTabSearchView.qml
+	src/ui/qml/views/BrowserPageInputSearchView.qml
 	src/ui/qml/views/BrowserHistoryView.qml
+	src/ui/qml/views/BrowserDownloadsView.qml
+	src/ui/qml/views/BrowserSessionsView.qml
+	src/ui/qml/views/BrowserPromptFormView.qml
 	src/ui/qml/detail/TextViewer.qml
 	src/ui/qml/detail/FilePreview.qml
 	src/ui/qml/detail/ImagePreview.qml
@@ -1878,6 +1923,12 @@ if (BUILD_TESTS AND UNIX AND NOT APPLE)
 		tests/extension-manifest.cpp
 		tests/render-tree.cpp
 		tests/deferred-actions-loader.cpp
+		src/services/browser-extension/url-utils.cpp
+		src/services/browser-extension/local-state-store.cpp
+		src/builtins/browser/browser-shortcuts-registry.cpp
+		src/builtins/browser/browser-icons-registry.cpp
+		tests/keyboard-shortcuts.cpp
+		tests/browser-utils.cpp
 	)
 	target_link_libraries(${TEST_TARGET} PRIVATE vicinae::common Qt6::Concurrent glaze::glaze)
 	target_link_libraries(${TEST_TARGET} PRIVATE Catch2::Catch2WithMain Qt6::Core Qt6::Gui)

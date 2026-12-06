@@ -277,8 +277,12 @@ Item {
                             if (root.controller.depth > 1)
                                 root.navigateBack();
                             event.accepted = true;
-                        } else if ((event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && root.controller.tryShortcut(event.key, event.modifiers, event.nativeScanCode)) {
-                            event.accepted = true;
+                        } else {
+                            const hasMods = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0;
+                            const isNavOrFn = event.key === Qt.Key_Left || event.key === Qt.Key_Right || (event.key >= Qt.Key_F1 && event.key <= Qt.Key_F24);
+                            const isEmptySymbol = filterInput.text === "" && event.text !== "" && !/^[a-zA-Z0-9 ]$/.test(event.text);
+                            if ((hasMods || isNavOrFn || isEmptySymbol) && root.controller.tryShortcut(event.key, event.modifiers, event.nativeScanCode))
+                                event.accepted = true;
                         }
                     }
                     Keys.onUpPressed: event => {

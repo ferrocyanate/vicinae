@@ -1,0 +1,291 @@
+#include <catch2/catch_test_macros.hpp>
+#include "../src/builtins/browser/browser-icons-registry.hpp"
+#include "../src/builtins/browser/browser-shortcuts-registry.hpp"
+#include "../src/services/browser-extension/browser-preferences.hpp"
+#include "../src/services/browser-extension/url-utils.hpp"
+#include "../src/services/browser-extension/local-state-store.hpp"
+#include <filesystem>
+
+using namespace vicinae::browser;
+using namespace vicinae::browser_ui;
+
+TEST_CASE("stripTrackingParams removes tracking params while preserving functional ones", "[browser-utils]") {
+  CHECK(stripTrackingParams("https://example.com/article?utm_source=x&id=42&fbclid=abc#section") ==
+        "https://example.com/article?id=42#section");
+  CHECK(stripTrackingParams("https://example.com/article?utm_source=x&gclid=123") ==
+        "https://example.com/article");
+  CHECK(stripTrackingParams("chrome://settings/passwords?search=sync") ==
+        "chrome://settings/passwords?search=sync");
+}
+
+TEST_CASE("canonicalizeUrl normalizes scheme, host, default ports, and trailing slashes", "[browser-utils]") {
+  CHECK(canonicalizeUrl("HTTPS://GitHub.COM:443/user/repo/?utm_medium=cpc") ==
+        canonicalizeUrl("https://github.com/user/repo"));
+  CHECK(canonicalizeUrl("http://example.com:80/", false) == "http://example.com/");
+}
+
+TEST_CASE("normalizeNavigableUrl distinguishes domains from search queries", "[browser-utils]") {
+  CHECK(normalizeNavigableUrl("github.com/vicinae") == "https://github.com/vicinae");
+  CHECK(normalizeNavigableUrl("localhost:3000/api") == "http://localhost:3000/api");
+  CHECK(normalizeNavigableUrl("chrome://flags") == "chrome://flags");
+  CHECK(normalizeNavigableUrl("how to center a div") == std::nullopt);
+  CHECK(normalizeNavigableUrl("react") == std::nullopt);
+}
+
+TEST_CASE("formatters produce clean links, byte counts, durations, and filenames", "[browser-utils]") {
+  CHECK(formatMarkdownLink("Docs [v2]", "https://a.test/?utm_source=y&q=1") ==
+        "[Docs \\[v2\\]](https://a.test/?q=1)");
+  CHECK(formatOrgLink("Home", "https://a.test/?fbclid=9") == "[[https://a.test/][Home]]");
+  CHECK(formatBytes(1536) == "1.5 KB");
+  CHECK(formatDuration(125) == "2:05");
+  CHECK(formatDuration(3665) == "1:01:05");
+  CHECK(formatPlaybackRate(1.25) == "1.25x");
+  CHECK(formatPlaybackRate(1.5) == "1.5x");
+  CHECK(sanitizeFilenameComponent("  my/report\\2026.pdf  ") == "myreport2026.pdf");
+  CHECK(sanitizeFilenameComponent("..") == "");
+}
+
+TEST_CASE("BrowserLocalStateStore persists frecency and tab aliases across reloads", "[browser-utils]") {
+  const auto tempFile = std::filesystem::temp_directory_path() / "vicinae-browser-local-state-test.json";
+  std::filesystem::remove(tempFile);
+
+  {
+    BrowserLocalStateStore store(tempFile);
+    store.recordVisit("https://github.com/vicinaehq/vicinae?utm_source=x", 1'000'000);
+    store.recordVisit("https://github.com/vicinaehq/vicinae", 1'000'500);
+    store.recordVisit("https://old.example.com", 0);
+
+    CHECK(store.frecencyScore("https://github.com/vicinaehq/vicinae", 1'001'000) >
+          store.frecencyScore("https://old.example.com", 50 * 24LL * 3600LL * 1000LL));
+
+    store.setTabAlias("browser1:12", "https://github.com/vicinaehq/vicinae?fbclid=1", "Vicinae Repo");
+    CHECK(store.tabAlias("browser1:12", "https://github.com/vicinaehq/vicinae") == "Vicinae Repo");
+    CHECK(store.flush());
+  }
+
+  {
+    BrowserLocalStateStore reloaded(tempFile);
+    CHECK(reloaded.frecencyScore("https://github.com/vicinaehq/vicinae", 1'001'000) > 0.0);
+    // Persisted URL alias survives browser restart even with a new runtime tabId
+    CHECK(reloaded.tabAlias("browser1:99", "https://github.com/vicinaehq/vicinae") == "Vicinae Repo");
+    reloaded.setTabAlias("browser1:99", "https://github.com/vicinaehq/vicinae", "");
+    CHECK(reloaded.tabAlias("browser1:99", "https://github.com/vicinaehq/vicinae") == std::nullopt);
+  }
+
+  std::filesystem::remove(tempFile);
+}
+
+TEST_CASE("browserInternalScheme and buildWebSearchUrl handle schemes and Lucky engines", "[browser-utils]") {
+  CHECK(browserInternalScheme("Brave Browser") == "brave");
+  CHECK(browserInternalScheme("Vivaldi Snapshot") == "vivaldi");
+  CHECK(browserInternalScheme("Google Chrome") == "chrome");
+  CHECK(browserInternalScheme("Helium") == "chrome");
+
+  const auto pages = internalBrowserPages("brave");
+  REQUIRE_FALSE(pages.empty());
+  CHECK(pages.front().url.starts_with("brave://"));
+
+  CHECK(buildWebSearchUrl("qt 6", false, false) == "https://www.google.com/search?q=qt%206");
+  CHECK(buildWebSearchUrl("qt 6", true, false) == "https://www.google.com/search?q=qt%206&btnI=1");
+  CHECK(buildWebSearchUrl("qt 6", true, true) == "https://duckduckgo.com/?q=%21+qt%206");
+}
+
+TEST_CASE("extractGoogleLuckyTarget unwraps redirects and skips Redirect Notice", "[browser-utils]") {
+  CHECK(isGoogleLuckyUrl("https://www.google.com/search?q=qt&btnI=1"));
+  CHECK_FALSE(isGoogleLuckyUrl("https://www.google.com/search?q=qt"));
+  CHECK_FALSE(isGoogleLuckyUrl("https://duckduckgo.com/?q=%21+qt"));
+
+  CHECK(extractGoogleLuckyTarget(302, "https://doc.qt.io/qt-6/", "") == "https://doc.qt.io/qt-6/");
+  CHECK(extractGoogleLuckyTarget(
+            302, "https://www.google.com/url?q=https%3A%2F%2Fgithub.com%2Fvicinaehq%2Fvicinae&sa=U", "") ==
+        "https://github.com/vicinaehq/vicinae");
+
+  const std::string noticeHtml =
+      R"(<html><head><title>Redirect Notice</title></head><body>Redirecting you to <a href="/url?q=https%3A%2F%2Fexample.org%2Fdocs%3Fa%3D1%26b%3D2&amp;sa=D">link</a></body></html>)";
+  CHECK(extractGoogleLuckyTarget(200, "", noticeHtml) == "https://example.org/docs?a=1&b=2");
+
+  const std::string metaHtml =
+      R"(<html><head><meta http-equiv="refresh" content="0;url=https://vicinae.com/"></head></html>)";
+  CHECK(extractGoogleLuckyTarget(200, "", metaHtml) == "https://vicinae.com/");
+
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/sorry/index?continue=x", "") == std::nullopt);
+  CHECK(extractGoogleLuckyTarget(200, "", "<html><body>Normal Google footer</body></html>") == std::nullopt);
+}
+
+TEST_CASE("BrowserShortcutsRegistry has zero default conflicts and persists overrides",
+          "[browser-shortcuts]") {
+  const auto tempFile = std::filesystem::temp_directory_path() / "vicinae-browser-shortcuts-test.json";
+  std::filesystem::remove(tempFile);
+
+  {
+    BrowserShortcutsRegistry reg(tempFile);
+    const auto defs = reg.definitions();
+    REQUIRE(defs.size() == BrowserShortcutsRegistry::kCount);
+    for (size_t i = 0; i < defs.size(); ++i) {
+      const auto &def = defs[i];
+      INFO("Checking default shortcut: " << def.key);
+      CHECK(def.id == static_cast<BrowserShortcutId>(i));
+      CHECK(reg.currentConflictText(def.id).isEmpty());
+      const bool isCtrlEnter =
+          def.defaultShortcut.key() == Qt::Key_Return && def.defaultShortcut.mods() == Qt::ControlModifier;
+      CHECK_FALSE(isCtrlEnter);
+    }
+
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::GroupCloseAll) ==
+          Keyboard::Shortcut(Qt::Key_X, Qt::ControlModifier));
+    CHECK(reg.definition(BrowserShortcutId::GroupOpen).icon == BuiltinIcon::Layers);
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::WebOpenCurrentTab) ==
+          Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksOpenCurrentTab) ==
+          Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksParentFolder) ==
+          Keyboard::Shortcut(Qt::Key_Space, Qt::ShiftModifier));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::HistoryOpenCurrentTab) ==
+          Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::WebOpenBackground) ==
+          Keyboard::Shortcut(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK_FALSE(BrowserPreferences{}.includeAllWindows);
+
+    // Unassigned-by-default actions resolve cleanly to std::nullopt without overriding
+    CHECK_FALSE(reg.shortcutFor(BrowserShortcutId::TabMoveToWindow).has_value());
+    CHECK_FALSE(reg.isCustomized(BrowserShortcutId::TabMoveToWindow));
+    CHECK_FALSE(reg.shortcutFor(BrowserShortcutId::HistoryClearLastHour).has_value());
+    CHECK_FALSE(reg.shortcutFor(BrowserShortcutId::HistoryClearLast24Hours).has_value());
+    CHECK_FALSE(reg.shortcutFor(BrowserShortcutId::HistoryClearLast7Days).has_value());
+    CHECK(reg.shortcutFor(BrowserShortcutId::DownloadsRevealFile) == Keyboard::Shortcut::enter());
+
+    const Keyboard::Shortcut customMoveWin(Qt::Key_W, Qt::ControlModifier | Qt::AltModifier);
+    REQUIRE(reg.setShortcut(BrowserShortcutId::TabMoveToWindow, customMoveWin));
+    CHECK(reg.shortcutFor(BrowserShortcutId::TabMoveToWindow) == customMoveWin);
+    CHECK(reg.isCustomized(BrowserShortcutId::TabMoveToWindow));
+
+    // Same-panel collision is rejected (HubNavShared overlaps TabsRow)
+    const auto tabCloseDefault = reg.defaultShortcutFor(BrowserShortcutId::TabClose);
+    CHECK_FALSE(reg.validateBinding(BrowserShortcutId::HubOpenSessions, tabCloseDefault).isEmpty());
+
+    // Disjoint-panel binding is allowed without conflict
+    const Keyboard::Shortcut customSessions(Qt::Key_H, Qt::ControlModifier | Qt::AltModifier);
+    CHECK(reg.validateBinding(BrowserShortcutId::HubOpenSessions, customSessions).isEmpty());
+    REQUIRE(reg.setShortcut(BrowserShortcutId::HubOpenSessions, customSessions));
+    CHECK(reg.shortcutFor(BrowserShortcutId::HubOpenSessions) == customSessions);
+
+    REQUIRE(reg.clearShortcut(BrowserShortcutId::TabFocusPopup));
+    CHECK_FALSE(reg.shortcutFor(BrowserShortcutId::TabFocusPopup).has_value());
+    CHECK(reg.isCustomized(BrowserShortcutId::TabFocusPopup));
+  }
+
+  {
+    BrowserShortcutsRegistry reloaded(tempFile);
+    CHECK(reloaded.shortcutFor(BrowserShortcutId::HubOpenSessions) ==
+          Keyboard::Shortcut(Qt::Key_H, Qt::ControlModifier | Qt::AltModifier));
+    CHECK(reloaded.isCustomized(BrowserShortcutId::HubOpenSessions));
+    CHECK(reloaded.shortcutFor(BrowserShortcutId::TabMoveToWindow) ==
+          Keyboard::Shortcut(Qt::Key_W, Qt::ControlModifier | Qt::AltModifier));
+    CHECK_FALSE(reloaded.shortcutFor(BrowserShortcutId::TabFocusPopup).has_value());
+    CHECK(reloaded.isCustomized(BrowserShortcutId::TabFocusPopup));
+
+    // Clearing an unassigned-by-default action returns cleanly to non-customized default state
+    REQUIRE(reloaded.clearShortcut(BrowserShortcutId::TabMoveToWindow));
+    CHECK_FALSE(reloaded.shortcutFor(BrowserShortcutId::TabMoveToWindow).has_value());
+    CHECK_FALSE(reloaded.isCustomized(BrowserShortcutId::TabMoveToWindow));
+
+    REQUIRE(reloaded.resetShortcut(BrowserShortcutId::HubOpenSessions));
+    CHECK(reloaded.shortcutFor(BrowserShortcutId::HubOpenSessions) ==
+          Keyboard::Shortcut(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK_FALSE(reloaded.isCustomized(BrowserShortcutId::HubOpenSessions));
+
+    REQUIRE(reloaded.resetAll());
+    CHECK(reloaded.shortcutFor(BrowserShortcutId::TabFocusPopup).has_value());
+  }
+
+  std::filesystem::remove(tempFile);
+}
+
+TEST_CASE("BrowserIconsRegistry validates icons, hex/named colors, and persists overrides",
+          "[browser-icons]") {
+  using vicinae::browser_ui::BrowserIconId;
+  using vicinae::browser_ui::BrowserIconsRegistry;
+
+  const auto tempFile = std::filesystem::temp_directory_path() / "vicinae-browser-icons-test.json";
+  std::filesystem::remove(tempFile);
+
+  {
+    BrowserIconsRegistry reg(tempFile);
+
+    const auto defs = reg.definitions();
+    REQUIRE(defs.size() == BrowserIconsRegistry::kCount);
+    for (size_t i = 0; i < defs.size(); ++i) {
+      CHECK(defs[i].id == static_cast<BrowserIconId>(i));
+    }
+
+    CHECK(reg.iconNameFor(BrowserIconId::WebSearch) == "globe-01");
+    CHECK(reg.colorSpecFor(BrowserIconId::WebSearch) == "green");
+    CHECK(reg.iconNameFor(BrowserIconId::LuckySearch) == "brush");
+    CHECK(reg.colorSpecFor(BrowserIconId::LuckySearch) == "pink");
+    CHECK(reg.iconNameFor(BrowserIconId::TabDiscarded) == "moon");
+    CHECK(reg.colorSpecFor(BrowserIconId::TabDiscarded) == "secondary-text");
+    CHECK(reg.iconNameFor(BrowserIconId::CollapsedGroup) == "layers");
+    CHECK_FALSE(reg.colorFor(BrowserIconId::CollapsedGroup).has_value());
+    CHECK_FALSE(reg.isCustomized(BrowserIconId::WebSearch));
+
+    CHECK(BrowserIconsRegistry::isValidIconName(u"globe-01"));
+    CHECK(BrowserIconsRegistry::isValidIconName(u"bookmark"));
+    CHECK_FALSE(BrowserIconsRegistry::isValidIconName(u""));
+    CHECK_FALSE(BrowserIconsRegistry::isValidIconName(u"nonexistent-icon-xyz"));
+
+    CHECK(BrowserIconsRegistry::isValidColorSpec("#FF4D8D"));
+    CHECK(BrowserIconsRegistry::isValidColorSpec("#abc"));
+    CHECK(BrowserIconsRegistry::isValidColorSpec("cyan"));
+    CHECK(BrowserIconsRegistry::isValidColorSpec("secondary-text"));
+    CHECK(BrowserIconsRegistry::isValidColorSpec("default"));
+    CHECK(BrowserIconsRegistry::isValidColorSpec(""));
+    CHECK_FALSE(BrowserIconsRegistry::isValidColorSpec("not-a-color"));
+    CHECK_FALSE(BrowserIconsRegistry::isValidColorSpec("#12"));
+
+    CHECK_FALSE(reg.validateSlot("nonexistent-icon-xyz", "green").isEmpty());
+    CHECK_FALSE(reg.validateSlot("moon", "not-a-color").isEmpty());
+    CHECK(reg.validateSlot("moon", "#FF4D8D").isEmpty());
+    CHECK_FALSE(reg.setSlot(BrowserIconId::WebSearch, "nonexistent-icon-xyz", "green"));
+    CHECK_FALSE(reg.setSlot(BrowserIconId::WebSearch, "moon", "not-a-color"));
+
+    REQUIRE(reg.setSlot(BrowserIconId::WebSearch, "bookmark", "#FF4D8D"));
+    CHECK(reg.isCustomized(BrowserIconId::WebSearch));
+    CHECK(reg.iconNameFor(BrowserIconId::WebSearch) == "bookmark");
+    CHECK(reg.colorSpecFor(BrowserIconId::WebSearch) == "#FF4D8D");
+    REQUIRE(reg.colorFor(BrowserIconId::WebSearch).has_value());
+
+    REQUIRE(reg.setSlot(BrowserIconId::TabDiscarded, "snowflake", "cyan"));
+    REQUIRE(reg.setSlot(BrowserIconId::LuckySearch, "clock", "none"));
+    CHECK(reg.colorSpecFor(BrowserIconId::LuckySearch).isEmpty());
+    CHECK_FALSE(reg.colorFor(BrowserIconId::LuckySearch).has_value());
+
+    BrowserIconsRegistry reloaded(tempFile);
+    CHECK(reloaded.isCustomized(BrowserIconId::WebSearch));
+    CHECK(reloaded.iconNameFor(BrowserIconId::WebSearch) == "bookmark");
+    CHECK(reloaded.colorSpecFor(BrowserIconId::WebSearch) == "#FF4D8D");
+    REQUIRE(reloaded.colorFor(BrowserIconId::WebSearch).has_value());
+
+    CHECK(reloaded.iconNameFor(BrowserIconId::TabDiscarded) == "snowflake");
+    CHECK(reloaded.colorSpecFor(BrowserIconId::TabDiscarded) == "cyan");
+
+    CHECK(reloaded.iconNameFor(BrowserIconId::LuckySearch) == "clock");
+    CHECK(reloaded.colorSpecFor(BrowserIconId::LuckySearch).isEmpty());
+    CHECK_FALSE(reloaded.colorFor(BrowserIconId::LuckySearch).has_value());
+
+    REQUIRE(reloaded.setSlot(BrowserIconId::LuckySearch, "clock", "default"));
+    CHECK(reloaded.colorSpecFor(BrowserIconId::LuckySearch) == "pink");
+    CHECK(reloaded.colorFor(BrowserIconId::LuckySearch).has_value());
+
+    REQUIRE(reloaded.resetSlot(BrowserIconId::WebSearch));
+    CHECK_FALSE(reloaded.isCustomized(BrowserIconId::WebSearch));
+    CHECK(reloaded.iconNameFor(BrowserIconId::WebSearch) == "globe-01");
+    CHECK(reloaded.colorSpecFor(BrowserIconId::WebSearch) == "green");
+
+    REQUIRE(reloaded.resetAll());
+    CHECK_FALSE(reloaded.isCustomized(BrowserIconId::TabDiscarded));
+    CHECK(reloaded.iconNameFor(BrowserIconId::TabDiscarded) == "moon");
+    CHECK_FALSE(reloaded.isCustomized(BrowserIconId::LuckySearch));
+  }
+
+  std::filesystem::remove(tempFile);
+}

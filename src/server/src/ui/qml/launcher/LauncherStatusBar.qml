@@ -54,12 +54,100 @@ Item {
         color: Config.withAlpha(Theme.statusBarBackground, (Config.floatingStatusBar ? 0.78 : 1.0) * Config.windowOpacity)
     }
 
+    Rectangle {
+        width: root.windowWidth
+        height: root.windowHeight
+        anchors.bottom: parent.bottom
+        radius: root.windowRadius
+        opacity: Launcher.toastActive ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+
+            GradientStop {
+                position: 0.0
+                color: Config.withAlpha(footer.toastStateColor, Theme.isDark ? 0.24 : 0.16)
+            }
+            GradientStop {
+                position: 0.14
+                color: Config.withAlpha(footer.toastStateColor, Theme.isDark ? 0.14 : 0.09)
+            }
+            GradientStop {
+                position: 0.40
+                color: Config.withAlpha(footer.toastStateColor, Theme.isDark ? 0.05 : 0.03)
+            }
+            GradientStop {
+                position: 0.74
+                color: Config.withAlpha(footer.toastStateColor, 0)
+            }
+            GradientStop {
+                position: 1.0
+                color: "transparent"
+            }
+        }
+    }
+
     ViciDivider {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: root.inset
         anchors.rightMargin: root.inset
+    }
+
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: root.inset
+        anchors.rightMargin: root.inset
+        height: 1
+        opacity: Launcher.toastActive ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+
+            GradientStop {
+                position: 0.0
+                color: Config.withAlpha(footer.toastStateColor, 0.35)
+            }
+            GradientStop {
+                position: 0.04
+                color: Qt.rgba(1, 1, 1, Theme.isDark ? 0.36 : 0.48)
+            }
+            GradientStop {
+                position: 0.12
+                color: Config.withAlpha(footer.toastStateColor, 0.58)
+            }
+            GradientStop {
+                position: 0.38
+                color: Config.withAlpha(footer.toastStateColor, 0.16)
+            }
+            GradientStop {
+                position: 0.72
+                color: Config.withAlpha(footer.toastStateColor, 0)
+            }
+            GradientStop {
+                position: 1.0
+                color: "transparent"
+            }
+        }
     }
 
     Footer {

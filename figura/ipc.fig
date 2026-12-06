@@ -95,21 +95,56 @@ struct BrowserInitRequest {
 struct BrowserTabInfo {
   id: int;
   windowId: int;
+  index?: int;
+  groupId?: int;
   title: string;
   url: string;
   active: bool;
+  incognito?: bool;
   muted: bool;
+  mutedReason?: string;
   audible: bool;
   lastAccessed: double;
   pinned: bool;
+  discarded?: bool;
+  frozen?: bool;
+  autoDiscardable?: bool;
+  openerTabId?: int;
+};
+
+struct BrowserTabDelta {
+  upsert?: BrowserTabInfo;
+  removeTabId?: int;
+  activateTabId?: int;
+  activateWindowId?: int;
+};
+
+struct BrowserWindowInfo {
+  id: int;
+  focused: bool;
+  incognito: bool;
+  windowType: string;
+  state: string;
+  activeTabTitle?: string;
+};
+
+struct BrowserTabGroupInfo {
+  id: int;
+  windowId: int;
+  title?: string;
+  color: string;
+  collapsed: bool;
 };
 
 struct BrowserBookmarkInfo {
   id: string;
+  parentId?: string;
+  index?: int;
   title: string;
   url: string;
   folder: string[];
   dateAdded: double;
+  isFolder?: bool;
 };
 
 struct BrowserHistoryItemInfo {
@@ -118,6 +153,64 @@ struct BrowserHistoryItemInfo {
   url: string;
   lastVisitTime: double;
   visitCount: int;
+  typedCount?: int;
+};
+
+struct BrowserDownloadInfo {
+  id: int;
+  filename: string;
+  url: string;
+  finalUrl?: string;
+  mime?: string;
+  state: string;
+  paused: bool;
+  canResume: bool;
+  danger?: string;
+  error?: string;
+  bytesReceived: double;
+  totalBytes: double;
+  startTime?: string;
+  estimatedEndTime?: string;
+  exists: bool;
+};
+
+struct BrowserSessionEntryInfo {
+  sessionId: string;
+  lastModified: double;
+  isWindow: bool;
+  tab?: BrowserTabInfo;
+  windowTabs?: BrowserTabInfo[];
+};
+
+struct BrowserMediaItemInfo {
+  tabId: int;
+  windowId: int;
+  pageTitle: string;
+  pageUrl: string;
+  mediaTitle?: string;
+  artist?: string;
+  paused: bool;
+  muted: bool;
+  volume: double;
+  currentTime: double;
+  duration: double;
+  playbackRate: double;
+  hasVideo: bool;
+  updatedAtMs: double;
+};
+
+struct BrowserReadingListItemInfo {
+  url: string;
+  title: string;
+  hasBeenRead: bool;
+  creationTime: double;
+  lastUpdateTime: double;
+};
+
+struct BrowserPageInputInfo {
+  id: string;
+  label: string;
+  value: string;
 };
 
 struct FileResult {
@@ -167,6 +260,13 @@ service Ipc {
   fn dmenu(req: DMenuRequest) => DMenuResponse;
   fn browserInit(req: BrowserInitRequest) => void;
   fn browserTabsChanged(tabs: BrowserTabInfo[]) => void;
+  fn browserTabDelta(delta: BrowserTabDelta) => void;
+  fn browserWindowsChanged(windows: BrowserWindowInfo[]) => void;
+  fn browserTabGroupsChanged(groups: BrowserTabGroupInfo[]) => void;
+  fn browserDownloadsChanged(downloads: BrowserDownloadInfo[]) => void;
+  fn browserBookmarksChanged() => void;
+  fn browserSessionsChanged() => void;
+  fn browserMediaChanged(items: BrowserMediaItemInfo[]) => void;
   fn browserPermissionsChanged(permissions: string[]) => void;
 
   // filesystem
@@ -184,10 +284,62 @@ service Ipc {
   // implemented by the browser extension
   client fn browserFocusTab(tabId: int) => void;
   client fn browserCloseTab(tabId: int) => void;
+  client fn browserCloseTabs(tabIds: int[]) => void;
+  client fn browserCreateTab(url: string, windowId?: int, active?: bool) => BrowserTabInfo;
+  client fn browserUpdateTab(tabId: int, pinned?: bool, muted?: bool, autoDiscardable?: bool) => void;
+  client fn browserDuplicateTab(tabId: int) => BrowserTabInfo;
+  client fn browserReloadTab(tabId: int, bypassCache: bool) => void;
+  client fn browserDiscardTab(tabId: int) => void;
+  client fn browserMoveTab(tabId: int, windowId?: int, index: int) => void;
+  client fn browserSetTabTitle(tabId: int, title: string) => void;
+  client fn browserNavigateTab(tabId: int, url: string, focus?: bool) => void;
+  client fn browserActivateTabOnly(tabId: int) => void;
+  client fn browserToggleFocusPopup(tabId: int) => string;
+
+  client fn browserCreateWindow(urls: string[], incognito: bool, windowType: string, focused: bool) => BrowserWindowInfo;
+  client fn browserFocusWindow(windowId: int) => void;
+  client fn browserCloseWindow(windowId: int) => void;
+  client fn browserMergeWindows(targetWindowId: int) => void;
+
+  client fn browserGetTabGroups() => BrowserTabGroupInfo[];
+  client fn browserGroupTabs(tabIds: int[], groupId?: int, title?: string, color?: string) => int;
+  client fn browserUngroupTabs(tabIds: int[]) => void;
+  client fn browserUpdateTabGroup(groupId: int, title?: string, color?: string, collapsed?: bool) => void;
+  client fn browserMoveTabGroup(groupId: int, windowId?: int, index: int) => void;
+
   client fn browserGetBookmarks() => BrowserBookmarkInfo[];
+  client fn browserCreateBookmark(parentId?: string, title: string, url?: string) => BrowserBookmarkInfo;
+  client fn browserUpdateBookmark(id: string, title: string, url?: string) => void;
+  client fn browserMoveBookmark(id: string, parentId: string, index?: int) => void;
   client fn browserRemoveBookmark(bookmarkId: string) => void;
+
   client fn browserSearchHistory(query: string, maxResults: int) => BrowserHistoryItemInfo[];
   client fn browserRemoveHistoryUrl(url: string) => void;
   client fn browserClearHistory() => void;
+  client fn browserClearHistoryRange(startTime: double, endTime: double) => void;
+
+  client fn browserSearchDownloads(query: string, limit: int) => BrowserDownloadInfo[];
+  client fn browserPauseDownload(downloadId: int) => void;
+  client fn browserResumeDownload(downloadId: int) => void;
+  client fn browserCancelDownload(downloadId: int) => void;
+  client fn browserEraseDownload(downloadId: int) => void;
+  client fn browserRemoveDownloadFile(downloadId: int) => void;
+  client fn browserOpenDownload(downloadId: int) => void;
+  client fn browserShowDownload(downloadId: int) => void;
+
+  client fn browserGetRecentlyClosed(maxResults: int) => BrowserSessionEntryInfo[];
+  client fn browserRestoreSession(sessionId: string) => void;
+  client fn browserQueryReadingList() => BrowserReadingListItemInfo[];
+  client fn browserAddReadingListEntry(url: string, title: string) => void;
+  client fn browserUpdateReadingListEntry(url: string, hasBeenRead: bool) => void;
+  client fn browserRemoveReadingListEntry(url: string) => void;
+
+  client fn browserGetMediaSessions() => BrowserMediaItemInfo[];
+  client fn browserControlMedia(tabId: int, action: string, value?: double) => BrowserMediaItemInfo[];
+  client fn browserFocusTabAndSearch(tabId: int, query: string, submit: bool) => void;
+  client fn browserScanPageInputs(tabId: int) => BrowserPageInputInfo[];
+  client fn browserExecutePageSearch(tabId: int, inputId: string, query: string, submit: bool) => void;
+  client fn browserSearchDefault(query: string, disposition: string) => void;
+
   client fn browserRequestPermission(permission: string) => void;
 }

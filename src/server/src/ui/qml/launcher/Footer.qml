@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import Vicinae
 
 Item {
+    readonly property alias toastStateColor: footerToast.stateColor
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 16
@@ -23,6 +25,7 @@ Item {
             }
 
             FooterToast {
+                id: footerToast
                 visible: Launcher.toastActive
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width

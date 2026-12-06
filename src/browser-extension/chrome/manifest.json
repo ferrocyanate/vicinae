@@ -1,32 +1,44 @@
 {
   "manifest_version": 3,
-  "name": "Vicinae Integration",
-  "version": "1.0.0",
-  "description": "Search and manage your browser tabs directly from your vicinae launcher",
-  "homepage_url": "https://vicinae.com",
-  "permissions": [
-    "nativeMessaging",
-    "tabs"
-  ],
-  "optional_permissions": [
-    "bookmarks",
-    "history"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
+  "name": "Vicinae",
+  "version": "2.1.0",
+  "description": "Zero-polling Chromium bridge for Vicinae: tabs, windows, tab groups, bookmarks, history, downloads, sessions, and media controls.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzJJ1NvXdH9icI8RBvTHyAcEalNNNcHE8tgSwL6xRMiE/pe05Diu4AExIIEcF0OAGnEPzE4dLPjdqINoUwJggy3fgbLD1bvXKYKQrNrfO8MHCGqv2t5VTjm9Uo7yUYAapTfSc82roxmZWBuzP19Hu2N3eMlKsuTrEysHzyrMG4pzneP50riF2ptnLsLlz++78Q69BND1t+G3zAzwj1ps9gBfXUJyWo2O/ShLamwiVF/YWYZQs8K+PzpGpVb6zg9bta19rhrKu3xzMFojxZWyczaEzHaVXljSpJnde79FMmgAqMOT3PzxRcXZ0Mk/u7FZGVeB0zmMMRQtHEAAmlOJA3QIDAQAB",
   "icons": {
     "16": "icons/icon16.png",
-    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Vicinae Integration",
     "default_icon": {
-		"16": "icons/icon16.png",
-		"32": "icons/icon32.png"
-	}
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "tabGroups",
+    "alarms",
+    "storage",
+    "scripting",
+    "search"
+  ],
+  "optional_permissions": [
+    "bookmarks",
+    "history",
+    "downloads",
+    "downloads.open",
+    "sessions",
+    "readingList"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
   }
 }

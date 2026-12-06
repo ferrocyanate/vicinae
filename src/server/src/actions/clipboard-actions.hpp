@@ -24,8 +24,8 @@ public:
   }
 
   CopyToClipboardAction(Clipboard::Content content, const QString &title = tr("Copy to clipboard"),
-                        const Clipboard::CopyOptions &options = {})
-      : AbstractAction(title, BuiltinIcon::CopyClipboard), m_content(std::move(content)), m_opts(options) {}
+                        const Clipboard::CopyOptions &options = {}, BuiltinIcon icon = BuiltinIcon::CopyClipboard)
+      : AbstractAction(title, icon), m_content(std::move(content)), m_opts(options) {}
 
 private:
   Clipboard::Content m_content;

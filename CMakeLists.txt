@@ -91,7 +91,7 @@ set(NATIVE_MESSAGING_HOST "com.vicinae.vicinae")
 if (DEFINED ENV{VICINAE_CHROME_EXTENSION_ID})
 	set(CHROME_EXTENSION_ID "$ENV{VICINAE_CHROME_EXTENSION_ID}")
 else()
-	set(CHROME_EXTENSION_ID "kcmipingpfbohfjckomimmahknoddnke") # https://chromewebstore.google.com/detail/vicinae-integration/kcmipingpfbohfjckomimmahknoddnke
+	set(CHROME_EXTENSION_ID "cofdafnndejjljdhenljpnnfkkpghbbb") # Fixed RSA-2048 unpacked extension key
 endif()
 set(FIREFOX_EXTENSION_ID "firefox@vicinae.com")
 

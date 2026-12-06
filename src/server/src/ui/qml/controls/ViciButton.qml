@@ -69,7 +69,7 @@ Rectangle {
         id: contentRow
         x: root.contentAlignment === Qt.AlignLeft ? root.horizontalPadding : Math.round((root.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: root._hasText && (root._hasIcon || root.shortcutTokens.length > 0) ? 8 : 0
+        spacing: root._hasText && (root._hasIcon || (root.shortcutTokens && root.shortcutTokens.length > 0)) ? 8 : 0
 
         ViciSpinner {
             visible: root.busy
@@ -99,8 +99,8 @@ Rectangle {
         }
 
         ShortcutBadge {
-            visible: root.shortcutTokens.length > 0
-            tokens: root.shortcutTokens
+            visible: Boolean(root.shortcutTokens && root.shortcutTokens.length > 0)
+            tokens: root.shortcutTokens || []
             contentColor: root.foreground
             keycapSize: 18
             anchors.verticalCenter: parent.verticalCenter

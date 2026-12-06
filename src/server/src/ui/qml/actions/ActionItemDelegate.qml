@@ -86,8 +86,8 @@ Item {
         }
 
         ShortcutBadge {
-            visible: root.shortcutTokens && root.shortcutTokens.length > 0
-            tokens: root.shortcutTokens
+            visible: Boolean(root.shortcutTokens && root.shortcutTokens.length > 0)
+            tokens: root.shortcutTokens || []
             contentColor: root.selected ? itemBackground.selectedText : Theme.foreground
             Layout.alignment: Qt.AlignVCenter
         }

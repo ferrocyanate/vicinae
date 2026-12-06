@@ -1,21 +1,23 @@
 #pragma once
 #include <QDebug>
+#include <QFileInfo>
 #include <QObject>
 #include <QTimer>
-#include <algorithm>
 #include <chrono>
 #include <cstdint>
-#include <functional>
-#include <glaze/core/reflect.hpp>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
-#include "ui/image/url.hpp"
 #include "generated/ipc-server.hpp"
+#include "services/browser-extension/browser-preferences.hpp"
+#include "services/browser-extension/local-state-store.hpp"
+#include "ui/image/url.hpp"
+
+class WindowManager;
 
 /**
  * Connection to a single browser extension, through which the browser is asked to do things.
@@ -27,13 +29,84 @@ public:
   virtual ~AbstractBrowserPeer() = default;
 
   virtual Future<void> focusTab(int tabId) = 0;
+  virtual Future<void> activateTabOnly(int tabId) = 0;
+  virtual Future<void> navigateTab(int tabId, const std::string &url,
+                                   std::optional<bool> focus = std::nullopt) = 0;
+  virtual Future<std::string> toggleFocusPopup(int tabId) = 0;
   virtual Future<void> closeTab(int tabId) = 0;
+  virtual Future<void> closeTabs(const std::vector<int> &tabIds) = 0;
+  virtual Future<ipc_gen::BrowserTabInfo> createTab(const std::string &url,
+                                                    std::optional<int> windowId = std::nullopt,
+                                                    std::optional<bool> active = std::nullopt) = 0;
+  virtual Future<void> updateTab(int tabId, std::optional<bool> pinned, std::optional<bool> muted,
+                                 std::optional<bool> autoDiscardable) = 0;
+  virtual Future<ipc_gen::BrowserTabInfo> duplicateTab(int tabId) = 0;
+  virtual Future<void> reloadTab(int tabId, bool bypassCache) = 0;
+  virtual Future<void> discardTab(int tabId) = 0;
+  virtual Future<void> moveTab(int tabId, std::optional<int> windowId, int index) = 0;
+  virtual Future<void> setTabTitle(int tabId, const std::string &title) = 0;
+
+  virtual Future<ipc_gen::BrowserWindowInfo> createWindow(const std::vector<std::string> &urls,
+                                                          bool incognito, const std::string &windowType,
+                                                          bool focused) = 0;
+  virtual Future<void> focusWindow(int windowId) = 0;
+  virtual Future<void> closeWindow(int windowId) = 0;
+  virtual Future<void> mergeWindows(int targetWindowId) = 0;
+
+  virtual Future<std::vector<ipc_gen::BrowserTabGroupInfo>> tabGroups() = 0;
+  virtual Future<int> groupTabs(const std::vector<int> &tabIds, std::optional<int> groupId,
+                                const std::optional<std::string> &title,
+                                const std::optional<std::string> &color) = 0;
+  virtual Future<void> ungroupTabs(const std::vector<int> &tabIds) = 0;
+  virtual Future<void> updateTabGroup(int groupId, const std::optional<std::string> &title,
+                                      const std::optional<std::string> &color,
+                                      std::optional<bool> collapsed) = 0;
+  virtual Future<void> moveTabGroup(int groupId, std::optional<int> windowId, int index) = 0;
+
   virtual Future<std::vector<ipc_gen::BrowserBookmarkInfo>> bookmarks() = 0;
+  virtual Future<ipc_gen::BrowserBookmarkInfo> createBookmark(const std::optional<std::string> &parentId,
+                                                              const std::string &title,
+                                                              const std::optional<std::string> &url) = 0;
+  virtual Future<void> updateBookmark(const std::string &id, const std::string &title,
+                                      const std::optional<std::string> &url) = 0;
+  virtual Future<void> moveBookmark(const std::string &id, const std::string &parentId,
+                                    std::optional<int> index) = 0;
   virtual Future<void> removeBookmark(const std::string &bookmarkId) = 0;
+
   virtual Future<std::vector<ipc_gen::BrowserHistoryItemInfo>> searchHistory(const std::string &query,
                                                                              int maxResults) = 0;
   virtual Future<void> removeHistoryUrl(const std::string &url) = 0;
   virtual Future<void> clearHistory() = 0;
+  virtual Future<void> clearHistoryRange(double startTime, double endTime) = 0;
+
+  virtual Future<std::vector<ipc_gen::BrowserDownloadInfo>> searchDownloads(const std::string &query,
+                                                                            int limit) = 0;
+  virtual Future<void> pauseDownload(int downloadId) = 0;
+  virtual Future<void> resumeDownload(int downloadId) = 0;
+  virtual Future<void> cancelDownload(int downloadId) = 0;
+  virtual Future<void> eraseDownload(int downloadId) = 0;
+  virtual Future<void> removeDownloadFile(int downloadId) = 0;
+  virtual Future<void> openDownload(int downloadId) = 0;
+  virtual Future<void> showDownload(int downloadId) = 0;
+
+  virtual Future<std::vector<ipc_gen::BrowserSessionEntryInfo>> getRecentlyClosed(int maxResults) = 0;
+  virtual Future<void> restoreSession(const std::string &sessionId) = 0;
+
+  virtual Future<std::vector<ipc_gen::BrowserReadingListItemInfo>> queryReadingList() = 0;
+  virtual Future<void> addReadingListEntry(const std::string &url, const std::string &title) = 0;
+  virtual Future<void> updateReadingListEntry(const std::string &url, bool hasBeenRead) = 0;
+  virtual Future<void> removeReadingListEntry(const std::string &url) = 0;
+
+  virtual Future<std::vector<ipc_gen::BrowserMediaItemInfo>> getMediaSessions() = 0;
+  virtual Future<std::vector<ipc_gen::BrowserMediaItemInfo>>
+  controlMedia(int tabId, const std::string &action, std::optional<double> value) = 0;
+
+  virtual Future<void> focusTabAndSearch(int tabId, const std::string &query, bool submit) = 0;
+  virtual Future<std::vector<ipc_gen::BrowserPageInputInfo>> scanPageInputs(int tabId) = 0;
+  virtual Future<void> executePageSearch(int tabId, const std::string &inputId, const std::string &query,
+                                         bool submit) = 0;
+  virtual Future<void> searchDefault(const std::string &query, const std::string &disposition) = 0;
+
   // Ask the browser to show its permission page. Granting it requires user interaction in the browser.
   virtual Future<void> requestPermission(const std::string &permission) = 0;
 };
@@ -47,39 +120,58 @@ public:
 
 signals:
   void tabsChanged() const;
+  void windowsChanged() const;
+  void tabGroupsChanged() const;
   void bookmarksChanged() const;
   void historyChanged() const;
+  void downloadsChanged() const;
+  void sessionsChanged() const;
+  void readingListChanged() const;
+  void mediaChanged() const;
   void browsersChanged() const;
+  void preferencesChanged() const;
 
 public:
   static constexpr std::string_view BOOKMARKS_PERMISSION = "bookmarks";
-  static constexpr std::chrono::seconds BOOKMARKS_CACHE_TTL{60};
   static constexpr std::string_view HISTORY_PERMISSION = "history";
+  static constexpr std::string_view DOWNLOADS_PERMISSION = "downloads";
+  static constexpr std::string_view DOWNLOADS_OPEN_PERMISSION = "downloads.open";
+  static constexpr std::string_view SESSIONS_PERMISSION = "sessions";
+  static constexpr std::string_view READING_LIST_PERMISSION = "readingList";
+  static constexpr std::string_view ALL_URLS_PERMISSION = "<all_urls>";
+  static constexpr std::chrono::seconds BOOKMARKS_CACHE_TTL{300};
   static constexpr int HISTORY_MAX_RESULTS = 200;
+  static constexpr int DOWNLOADS_MAX_RESULTS = 150;
+  static constexpr int SESSIONS_MAX_RESULTS = 25;
   static constexpr auto OUTDATED_EXTENSION_ERROR = "The browser extension needs to be updated";
 
-  static QString urlHost(const std::string &url) {
-    QUrl qurl(url.c_str());
-    if (!qurl.isValid()) return QString::fromStdString(url);
-    QString h = qurl.host();
-    if (h.startsWith("www.")) h.remove(0, 4);
-    return h;
-  }
-
-  static ImageURL urlIcon(const std::string &url, BuiltinIcon fallback) {
-    if (QUrl qurl = QUrl(url.c_str());
-        qurl.isValid() && std::ranges::contains(std::initializer_list{"https", "http"}, qurl.scheme())) {
-      return ImageURL::favicon(qurl.host()).withFallback(fallback);
-    }
-    return fallback;
-  }
+  static QString urlHost(const std::string &url);
+  static ImageURL urlIcon(const std::string &url, BuiltinIcon fallback);
 
   struct BrowserTab : ipc_gen::BrowserTabInfo {
     std::string browserId;
+    std::optional<std::string> customTitle;
 
+    std::string runtimeKey() const { return std::format("{}:{}", browserId, id); }
     std::string uniqueId() const { return std::format("{}-{}", browserId, id); }
+    std::string effectiveTitle() const {
+      if (customTitle && !customTitle->empty()) return *customTitle;
+      return title;
+    }
     QString host() const { return urlHost(url); }
     ImageURL icon() const { return urlIcon(url, BuiltinIcon::AppWindowSidebarLeft); }
+  };
+
+  struct BrowserWindow : ipc_gen::BrowserWindowInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-win-{}", browserId, id); }
+  };
+
+  struct BrowserTabGroup : ipc_gen::BrowserTabGroupInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-grp-{}", browserId, id); }
   };
 
   struct BrowserBookmark : ipc_gen::BrowserBookmarkInfo {
@@ -87,17 +179,15 @@ public:
 
     std::string uniqueId() const { return std::format("{}-{}", browserId, id); }
     QString host() const { return urlHost(url); }
-    ImageURL icon() const { return urlIcon(url, BuiltinIcon::Bookmark); }
-
-    bool isInFolder(std::span<const std::string> prefix) const {
-      return folder.size() >= prefix.size() &&
-             std::ranges::equal(prefix, folder | std::views::take(prefix.size()));
+    ImageURL icon() const {
+      return isFolder.value_or(false)
+                 ? ImageURL::builtin(BuiltinIcon::Folder).setMask(OmniPainter::RoundedRectangleMask)
+                 : urlIcon(url, BuiltinIcon::Bookmark);
     }
+    bool isFolderNode() const { return isFolder.value_or(url.empty()); }
 
-    QString folderPath() const {
-      return QString::fromStdString(folder | std::views::join_with(std::string_view{" / "}) |
-                                    std::ranges::to<std::string>());
-    }
+    bool isInFolder(std::span<const std::string> prefix) const;
+    QString folderPath() const;
   };
 
   struct BrowserHistoryItem : ipc_gen::BrowserHistoryItemInfo {
@@ -106,6 +196,38 @@ public:
     std::string uniqueId() const { return std::format("{}-{}", browserId, id); }
     QString host() const { return urlHost(url); }
     ImageURL icon() const { return urlIcon(url, BuiltinIcon::Clock); }
+  };
+
+  struct BrowserDownload : ipc_gen::BrowserDownloadInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-dl-{}", browserId, id); }
+    QString baseName() const;
+    QString host() const { return urlHost(finalUrl.value_or(url)); }
+  };
+
+  struct BrowserSessionEntry : ipc_gen::BrowserSessionEntryInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-sess-{}", browserId, sessionId); }
+  };
+
+  struct BrowserMediaItem : ipc_gen::BrowserMediaItemInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-media-{}", browserId, tabId); }
+    QString host() const { return urlHost(pageUrl); }
+    ImageURL icon() const { return urlIcon(pageUrl, BuiltinIcon::Music); }
+    double
+    estimatedPosition(int64_t nowMs = vicinae::browser::BrowserLocalStateStore::currentEpochMs()) const;
+  };
+
+  struct BrowserReadingListItem : ipc_gen::BrowserReadingListItemInfo {
+    std::string browserId;
+
+    std::string uniqueId() const { return std::format("{}-rl-{}", browserId, url); }
+    QString host() const { return urlHost(url); }
+    ImageURL icon() const { return urlIcon(url, BuiltinIcon::Book); }
   };
 
   struct BrowserInfo {
@@ -117,366 +239,201 @@ public:
     std::optional<std::vector<std::string>> optionalPermissions;
     // null when the extension is too old to be talked to
     std::shared_ptr<AbstractBrowserPeer> peer;
+    int protocolVersion = 2;
     std::vector<BrowserTab> tabs;
+    std::vector<BrowserWindow> windows;
+    std::vector<BrowserTabGroup> tabGroups;
     std::optional<std::vector<BrowserBookmark>> bookmarks;
     std::optional<int> pendingBookmarksRequest;
     std::vector<BrowserHistoryItem> history;
     bool historyTruncated = false;
     std::optional<int> pendingHistoryRequest;
+    std::vector<BrowserDownload> downloads;
+    std::vector<BrowserSessionEntry> sessions;
+    std::optional<int> pendingSessionsRequest;
+    std::vector<BrowserReadingListItem> readingList;
+    std::optional<int> pendingReadingListRequest;
+    std::vector<BrowserMediaItem> media;
+    std::optional<int> pendingMediaRequest;
 
     bool isOutdated() const { return !peer; }
-    bool canRequestPermission(std::string_view permission) const {
-      return !isOutdated() && optionalPermissions && std::ranges::contains(*optionalPermissions, permission);
-    }
-    bool hasPermission(std::string_view permission) const {
-      return !isOutdated() && permissions && std::ranges::contains(*permissions, permission);
-    }
+    bool supportsV3() const { return !isOutdated() && protocolVersion >= 3; }
+    bool canRequestPermission(std::string_view permission) const;
+    bool hasPermission(std::string_view permission) const;
   };
 
-  BrowserExtensionService() {
-    m_bookmarksEviction.setSingleShot(true);
-    m_bookmarksEviction.setInterval(BOOKMARKS_CACHE_TTL);
-    connect(&m_bookmarksEviction, &QTimer::timeout, this, [this]() {
-      for (auto &browser : m_browsers) {
-        browser.bookmarks.reset();
-      }
-    });
+  explicit BrowserExtensionService(WindowManager *windowManager = nullptr,
+                                   std::filesystem::path localStatePath = {});
+  ~BrowserExtensionService() override;
+
+  // Query getters
+  const vicinae::browser::BrowserPreferences &preferences() const { return m_preferences; }
+  void setPreferences(vicinae::browser::BrowserPreferences prefs) {
+    m_preferences = std::move(prefs);
+    emit preferencesChanged();
   }
 
-  std::vector<BrowserTab> tabs() const {
-    auto tabs = m_browsers | std::views::transform([](auto &&b) { return b.tabs; }) | std::views::join |
-                std::ranges::to<std::vector>();
+  std::vector<BrowserTab> tabs() const;
+  std::vector<BrowserWindow> windows() const;
+  std::vector<BrowserTabGroup> tabGroups() const;
+  std::optional<BrowserTab> findTab(const std::string &browserId, int tabId) const;
+  std::optional<BrowserTabGroup> findTabGroup(const std::string &browserId, int groupId) const;
+  const BrowserTab *findActiveTab() const;
+  std::optional<std::string> preferredBrowserId() const;
 
-    std::ranges::stable_sort(tabs, std::greater{}, &BrowserTab::lastAccessed);
+  double frecencyBoost(std::string_view url) const;
+  std::vector<std::pair<std::string, std::vector<int>>> duplicateTabGroups() const;
 
-    return tabs;
-  }
-
-  auto findById(const std::string &id) {
-    return std::ranges::find_if(m_browsers, [&](auto &&browser) { return browser.id == id; });
-  }
-
-  void setTabs(std::string id, std::vector<ipc_gen::BrowserTabInfo> tabs) {
-    if (auto it = findById(id); it != m_browsers.end()) {
-      it->tabs = tabs | std::views::transform([&](const ipc_gen::BrowserTabInfo &info) {
-                   auto tab = BrowserTab(info);
-                   tab.browserId = id;
-                   return tab;
-                 }) |
-                 std::ranges::to<std::vector>();
-      emit tabsChanged();
-    }
-  }
-
-  Future<void> focusTab(const std::string &browserId, int tabId) {
-    auto it = findById(browserId);
-
-    if (it == m_browsers.end()) return Void::fail("No such browser");
-    if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
-
-    return it->peer->focusTab(tabId);
-  }
-
-  Future<void> focusTab(const BrowserTab &tab) { return focusTab(tab.browserId, tab.id); }
-
-  Future<void> closeTab(const std::string &browserId, int tabId) {
-    // remove it immediately, don't wait for the next tab change event so that root search
-    // is updated immediately.
-
-    auto browserIt = findById(browserId);
-
-    if (browserIt == m_browsers.end()) return Void::fail("No such browser");
-    if (browserIt->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
-
-    auto tabIt = std::ranges::find_if(browserIt->tabs, [&](auto &&tab) { return tab.id == tabId; });
-
-    if (tabIt == browserIt->tabs.end()) return Void::fail("No such tab");
-
-    browserIt->tabs.erase(tabIt);
-
-    emit tabsChanged();
-
-    return browserIt->peer->closeTab(tabId);
-  }
-
-  Future<void> closeTab(const BrowserTab &tab) { return closeTab(tab.browserId, tab.id); }
-
-  /**
-   * Find the first active tab. If many browsers are connected, the active tab from the first connected
-   * browser is returned.
-   */
-  const BrowserTab *findActiveTab() {
-    for (const auto &browser : m_browsers) {
-      if (auto it = std::ranges::find_if(browser.tabs, [](auto &&tab) { return tab.active; });
-          it != browser.tabs.end()) {
-        return &*it;
-      }
-    }
-    return nullptr;
-  }
-
-  void registerBrowser(BrowserInfo info) {
-    if (auto it = findById(info.id); it != m_browsers.end()) {
-      // released after the swap: failing its pending calls must not observe a half-replaced entry
-      auto previousPeer = std::move(it->peer);
-      *it = std::move(info);
-    } else {
-      m_browsers.emplace_back(std::move(info));
-    }
-    emit browsersChanged();
-  }
-
-  void unregisterBrowser(const std::string &id) {
-    if (auto it = findById(id); it != m_browsers.end()) {
-      auto peer = std::move(it->peer);
-      m_browsers.erase(it);
-      emit tabsChanged();
-      emit bookmarksChanged();
-      emit historyChanged();
-      emit browsersChanged();
-    }
-  }
-
+  // Browser connection & push updates
+  void registerBrowser(BrowserInfo info);
+  void unregisterBrowser(const std::string &id);
   std::span<const BrowserInfo> browsers() const { return m_browsers; }
+  const BrowserInfo *browser(std::string_view id) const;
+  PermissionAccess permissionAccess(std::string_view permission) const;
 
-  const BrowserInfo *browser(std::string_view id) const {
-    auto it = std::ranges::find_if(m_browsers, [&](auto &&browser) { return browser.id == id; });
-    return it == m_browsers.end() ? nullptr : &*it;
-  }
+  void setTabs(const std::string &id, const std::vector<ipc_gen::BrowserTabInfo> &tabs);
+  void applyTabDelta(const std::string &id, ipc_gen::BrowserTabDelta delta);
+  void setWindows(const std::string &id, const std::vector<ipc_gen::BrowserWindowInfo> &windows);
+  void setTabGroups(const std::string &id, const std::vector<ipc_gen::BrowserTabGroupInfo> &groups);
+  void setDownloads(const std::string &id, const std::vector<ipc_gen::BrowserDownloadInfo> &downloads);
+  void invalidateBookmarks(const std::string &id);
+  void invalidateSessions(const std::string &id);
+  void setMediaSessionsPush(const std::string &id, const std::vector<ipc_gen::BrowserMediaItemInfo> &items);
+  void setPermissions(const std::string &browserId, std::vector<std::string> permissions);
 
-  PermissionAccess permissionAccess(std::string_view permission) const {
-    if (m_browsers.empty()) return PermissionAccess::NoBrowser;
-    if (std::ranges::any_of(m_browsers, [&](auto &&b) { return b.hasPermission(permission); }))
-      return PermissionAccess::Granted;
-    if (std::ranges::any_of(m_browsers, [&](auto &&b) { return b.canRequestPermission(permission); }))
-      return PermissionAccess::NeedsPermission;
-    return PermissionAccess::NeedsUpdate;
-  }
+  // Tab & window actions (+ compositor integration)
+  Future<void> focusTab(const std::string &browserId, int tabId);
+  Future<void> focusTab(const BrowserTab &tab) { return focusTab(tab.browserId, tab.id); }
+  Future<void> activateTabOnly(const std::string &browserId, int tabId);
+  Future<void> navigateTab(const std::string &browserId, int tabId, const std::string &url,
+                           bool focus = true);
+  Future<std::string> toggleFocusPopup(const BrowserTab &tab);
+  Future<void> popOutTabAsWindow(const BrowserTab &tab, bool popupType);
+  Future<void> closeTab(const std::string &browserId, int tabId);
+  Future<void> closeTab(const BrowserTab &tab) { return closeTab(tab.browserId, tab.id); }
+  Future<int> closeDuplicateTabs(const std::optional<std::string> &browserId = std::nullopt);
+  Future<ipc_gen::BrowserTabInfo> createTab(const std::string &browserId, const std::string &url,
+                                            std::optional<int> windowId = std::nullopt,
+                                            std::optional<bool> active = std::nullopt);
+  Future<void> openUrlInDefaultBrowser(const std::string &url, bool newWindow = false);
+  Future<void> updateTab(const BrowserTab &tab, std::optional<bool> pinned, std::optional<bool> muted,
+                         std::optional<bool> autoDiscardable);
+  Future<ipc_gen::BrowserTabInfo> duplicateTab(const BrowserTab &tab);
+  Future<void> reloadTab(const BrowserTab &tab, bool bypassCache = false);
+  Future<void> discardTab(const BrowserTab &tab);
+  Future<void> moveTab(const BrowserTab &tab, std::optional<int> windowId, int index = -1);
+  Future<void> setTabTitle(const BrowserTab &tab, const std::string &title);
 
-  std::vector<BrowserBookmark> bookmarks() const {
-    return m_browsers | std::views::filter([](auto &&b) { return b.bookmarks.has_value(); }) |
-           std::views::transform([](auto &&b) { return *b.bookmarks; }) | std::views::join |
-           std::ranges::to<std::vector>();
-  }
+  Future<ipc_gen::BrowserWindowInfo>
+  createWindow(const std::string &browserId, const std::vector<std::string> &urls, bool incognito = false,
+               const std::string &windowType = "normal", bool focused = true);
+  Future<void> focusWindow(const std::string &browserId, int windowId);
+  Future<void> closeWindow(const std::string &browserId, int windowId);
+  Future<void> mergeWindows(const std::string &browserId, int targetWindowId);
 
-  /**
-   * Request bookmarks from every browser that granted access and has no cached copy.
-   * bookmarksChanged is emitted as responses come in.
-   */
-  void fetchBookmarks() {
-    for (auto &browser : m_browsers) {
-      if (!browser.hasPermission(BOOKMARKS_PERMISSION)) continue;
-      if (browser.bookmarks || browser.pendingBookmarksRequest) continue;
+  // Tab groups
+  Future<int> groupTabs(const std::string &browserId, const std::vector<int> &tabIds,
+                        std::optional<int> groupId, const std::optional<std::string> &title,
+                        const std::optional<std::string> &color);
+  Future<void> ungroupTabs(const std::string &browserId, const std::vector<int> &tabIds);
+  Future<void> updateTabGroup(const std::string &browserId, int groupId,
+                              const std::optional<std::string> &title,
+                              const std::optional<std::string> &color, std::optional<bool> collapsed);
+  Future<void> moveTabGroup(const std::string &browserId, int groupId, std::optional<int> windowId,
+                            int index = -1);
 
-      const int requestId = m_nextRequestId++;
+  // Bookmarks
+  std::vector<BrowserBookmark> bookmarks() const;
+  void fetchBookmarks();
+  bool isFetchingBookmarks() const;
+  Future<ipc_gen::BrowserBookmarkInfo> createBookmark(const std::string &browserId,
+                                                      const std::optional<std::string> &parentId,
+                                                      const std::string &title,
+                                                      const std::optional<std::string> &url);
+  Future<void> updateBookmark(const std::string &browserId, const std::string &id, const std::string &title,
+                              const std::optional<std::string> &url);
+  Future<void> moveBookmark(const std::string &browserId, const std::string &id, const std::string &parentId,
+                            std::optional<int> index = std::nullopt);
+  Future<void> removeBookmark(const BrowserBookmark &bookmark);
 
-      browser.pendingBookmarksRequest = requestId;
-      browser.peer->bookmarks().then(this, [this, browserId = browser.id, requestId](BookmarksResult result) {
-        setBookmarks(browserId, requestId, std::move(result));
-      });
-    }
-  }
+  // History
+  std::vector<BrowserHistoryItem> history() const;
+  void searchHistory(const std::string &query);
+  bool isHistoryTruncated() const;
+  bool isFetchingHistory() const;
+  void clearHistoryResults();
+  Future<void> removeHistoryUrl(const BrowserHistoryItem &item);
+  Future<void> clearHistory(const std::string &browserId);
+  Future<void> clearHistoryRange(const std::string &browserId, double startTime, double endTime);
 
-  bool isFetchingBookmarks() const {
-    return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingBookmarksRequest.has_value(); });
-  }
+  // Downloads
+  std::vector<BrowserDownload> downloads() const;
+  void fetchDownloads(const std::string &query = {});
+  Future<void> pauseDownload(const BrowserDownload &item);
+  Future<void> resumeDownload(const BrowserDownload &item);
+  Future<void> cancelDownload(const BrowserDownload &item);
+  Future<void> eraseDownload(const BrowserDownload &item);
+  Future<void> removeDownloadFile(const BrowserDownload &item);
+  Future<void> openDownload(const BrowserDownload &item);
+  Future<void> showDownload(const BrowserDownload &item);
 
-  Future<void> removeBookmark(const BrowserBookmark &bookmark) {
-    auto it = findById(bookmark.browserId);
+  // Sessions & Reading List
+  std::vector<BrowserSessionEntry> sessions() const;
+  void fetchSessions();
+  bool isFetchingSessions() const;
+  Future<void> restoreSession(const BrowserSessionEntry &entry);
 
-    if (it == m_browsers.end()) return Void::fail("No such browser");
-    if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
+  std::vector<BrowserReadingListItem> readingList() const;
+  void fetchReadingList();
+  bool isFetchingReadingList() const;
+  Future<void> addReadingListEntry(const std::string &browserId, const std::string &url,
+                                   const std::string &title);
+  Future<void> updateReadingListEntry(const BrowserReadingListItem &item, bool hasBeenRead);
+  Future<void> removeReadingListEntry(const BrowserReadingListItem &item);
 
-    // drop it from the cache right away so the list updates without waiting for a refetch
-    if (it->bookmarks) {
-      std::erase_if(*it->bookmarks, [&](auto &&b) { return b.id == bookmark.id; });
-      emit bookmarksChanged();
-    }
+  // Media & Search
+  std::vector<BrowserMediaItem> mediaSessions() const;
+  std::optional<BrowserMediaItem> mediaForTab(const std::string &browserId, int tabId) const;
+  void fetchMediaSessions();
+  bool isFetchingMediaSessions() const;
+  Future<void> controlMedia(const BrowserMediaItem &item, const std::string &action,
+                            std::optional<double> value = std::nullopt);
+  Future<void> controlMediaForTab(const std::string &browserId, int tabId, const std::string &action,
+                                  std::optional<double> value = std::nullopt);
+  Future<void> focusTabAndSearch(const BrowserTab &tab, const std::string &query, bool submit);
+  Future<std::vector<ipc_gen::BrowserPageInputInfo>> scanPageInputs(const BrowserTab &tab);
+  Future<void> executePageSearch(const BrowserTab &tab, const std::string &inputId, const std::string &query,
+                                 bool submit);
+  Future<void> searchDefault(const std::string &browserId, const std::string &query,
+                             const std::string &disposition = "newTab");
 
-    return it->peer->removeBookmark(bookmark.id)
-        .then(this, [this, browserId = bookmark.browserId](Void::Type result) {
-          if (!result) refetchBookmarks(browserId);
-          return result;
-        });
-  }
-
-  void setPermissions(const std::string &browserId, std::vector<std::string> permissions) {
-    auto it = findById(browserId);
-
-    if (it == m_browsers.end()) return;
-
-    it->permissions = std::move(permissions);
-
-    if (!it->hasPermission(BOOKMARKS_PERMISSION)) {
-      it->bookmarks.reset();
-      it->pendingBookmarksRequest.reset();
-      emit bookmarksChanged();
-    }
-
-    if (!it->hasPermission(HISTORY_PERMISSION)) {
-      it->history.clear();
-      it->historyTruncated = false;
-      it->pendingHistoryRequest.reset();
-      emit historyChanged();
-    }
-
-    emit browsersChanged();
-  }
-
-  std::vector<BrowserHistoryItem> history() const {
-    auto items = m_browsers | std::views::transform([](auto &&b) { return b.history; }) | std::views::join |
-                 std::ranges::to<std::vector>();
-
-    std::ranges::stable_sort(items, std::greater{}, &BrowserHistoryItem::lastVisitTime);
-
-    return items;
-  }
-
-  void searchHistory(const std::string &query) {
-    m_historyQuery = query;
-
-    for (auto &browser : m_browsers) {
-      if (!browser.hasPermission(HISTORY_PERMISSION)) continue;
-
-      const int requestId = m_nextRequestId++;
-
-      browser.pendingHistoryRequest = requestId;
-      browser.peer->searchHistory(query, HISTORY_MAX_RESULTS)
-          .then(this, [this, browserId = browser.id, requestId](HistoryResult result) {
-            setHistory(browserId, requestId, std::move(result));
-          });
-    }
-  }
-
-  bool isHistoryTruncated() const {
-    return std::ranges::any_of(m_browsers, [](auto &&b) { return b.historyTruncated; });
-  }
-
-  bool isFetchingHistory() const {
-    return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingHistoryRequest.has_value(); });
-  }
-
-  void clearHistoryResults() {
-    m_historyQuery.reset();
-
-    for (auto &browser : m_browsers) {
-      browser.history.clear();
-      browser.historyTruncated = false;
-      browser.pendingHistoryRequest.reset();
-    }
-  }
-
-  Future<void> removeHistoryUrl(const BrowserHistoryItem &item) {
-    auto it = findById(item.browserId);
-
-    if (it == m_browsers.end()) return Void::fail("No such browser");
-    if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
-    if (!it->hasPermission(HISTORY_PERMISSION)) return Void::fail("History access not granted");
-
-    std::erase_if(it->history, [&](auto &&entry) { return entry.url == item.url; });
-    emit historyChanged();
-
-    return it->peer->removeHistoryUrl(item.url).then(this, [this](Void::Type result) {
-      if (!result) refreshHistory();
-      return result;
-    });
-  }
-
-  Future<void> clearHistory(const std::string &browserId) {
-    auto it = findById(browserId);
-
-    if (it == m_browsers.end()) return Void::fail("No such browser");
-    if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
-    if (!it->hasPermission(HISTORY_PERMISSION)) return Void::fail("History access not granted");
-
-    it->history.clear();
-    it->historyTruncated = false;
-    emit historyChanged();
-
-    return it->peer->clearHistory().then(this, [this](Void::Type result) {
-      if (!result) refreshHistory();
-      return result;
-    });
-  }
-
-  Future<void> requestPermission(const std::string &browserId, std::string_view permission) {
-    auto it = findById(browserId);
-
-    if (it == m_browsers.end()) return Void::fail("No such browser");
-    if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
-
-    return it->peer->requestPermission(std::string{permission});
-  }
+  // Permissions
+  Future<void> requestPermission(const std::string &browserId, std::string_view permission);
 
 private:
   using Void = ipc_gen::Result<void>;
   using BookmarksResult = ipc_gen::Result<std::vector<ipc_gen::BrowserBookmarkInfo>>::Type;
   using HistoryResult = ipc_gen::Result<std::vector<ipc_gen::BrowserHistoryItemInfo>>::Type;
+  using DownloadsResult = ipc_gen::Result<std::vector<ipc_gen::BrowserDownloadInfo>>::Type;
+  using SessionsResult = ipc_gen::Result<std::vector<ipc_gen::BrowserSessionEntryInfo>>::Type;
+  using ReadingListResult = ipc_gen::Result<std::vector<ipc_gen::BrowserReadingListItemInfo>>::Type;
+  using MediaResult = ipc_gen::Result<std::vector<ipc_gen::BrowserMediaItemInfo>>::Type;
 
-  void setBookmarks(const std::string &browserId, int requestId, BookmarksResult result) {
-    auto it = findById(browserId);
+  std::vector<BrowserInfo>::iterator findById(const std::string &id);
+  void resolveCustomTitles(BrowserInfo &browser);
+  void focusCompositorBrowserWindow(const BrowserInfo &browser, const std::string &titleHint = {}) const;
 
-    if (it == m_browsers.end() || it->pendingBookmarksRequest != requestId) return;
+  void setBookmarks(const std::string &browserId, int requestId, BookmarksResult result);
+  void refetchBookmarks(const std::string &browserId);
+  void setHistory(const std::string &browserId, int requestId, HistoryResult result);
+  void refreshHistory();
+  void setSessionsResult(const std::string &browserId, int requestId, SessionsResult result);
+  void setReadingListResult(const std::string &browserId, int requestId, ReadingListResult result);
+  void setMediaResult(const std::string &browserId, int requestId, MediaResult result);
 
-    it->pendingBookmarksRequest.reset();
-
-    if (!result) {
-      qWarning() << "Failed to load bookmarks from browser" << it->name.c_str() << ":"
-                 << result.error().c_str();
-      emit bookmarksChanged();
-      return;
-    }
-
-    it->bookmarks = *result | std::views::transform([&](ipc_gen::BrowserBookmarkInfo &info) {
-      auto bookmark = BrowserBookmark(std::move(info));
-      bookmark.browserId = browserId;
-      return bookmark;
-    }) | std::ranges::to<std::vector>();
-
-    if (!m_bookmarksEviction.isActive()) m_bookmarksEviction.start();
-
-    emit bookmarksChanged();
-  }
-
-  void refetchBookmarks(const std::string &browserId) {
-    if (auto it = findById(browserId); it != m_browsers.end()) {
-      it->bookmarks.reset();
-      it->pendingBookmarksRequest.reset();
-    }
-
-    fetchBookmarks();
-    emit bookmarksChanged();
-  }
-
-  void setHistory(const std::string &browserId, int requestId, HistoryResult result) {
-    auto it = findById(browserId);
-
-    if (it == m_browsers.end() || it->pendingHistoryRequest != requestId) return;
-
-    it->pendingHistoryRequest.reset();
-
-    if (!result) {
-      qWarning() << "Failed to load history from browser" << it->name.c_str() << ":"
-                 << result.error().c_str();
-      emit historyChanged();
-      return;
-    }
-
-    it->history = *result | std::views::transform([&](ipc_gen::BrowserHistoryItemInfo &info) {
-      auto item = BrowserHistoryItem(std::move(info));
-      item.browserId = browserId;
-      return item;
-    }) | std::ranges::to<std::vector>();
-    it->historyTruncated = it->history.size() >= HISTORY_MAX_RESULTS;
-
-    emit historyChanged();
-  }
-
-  // restore what the browser actually has after an optimistic update failed
-  void refreshHistory() {
-    if (m_historyQuery) searchHistory(*m_historyQuery);
-  }
-
+  WindowManager *m_windowManager = nullptr;
+  vicinae::browser::BrowserPreferences m_preferences;
+  std::unique_ptr<vicinae::browser::BrowserLocalStateStore> m_localState;
   std::vector<BrowserInfo> m_browsers;
   QTimer m_bookmarksEviction;
   std::optional<std::string> m_historyQuery;

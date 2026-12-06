@@ -107,7 +107,7 @@ public:
   bool matches(const Shortcut &shortcut) const;
 
 private:
-  std::array<Shortcut, 2> m_candidates;
+  std::array<Shortcut, 3> m_candidates;
   std::size_t m_count = 1;
 };
 

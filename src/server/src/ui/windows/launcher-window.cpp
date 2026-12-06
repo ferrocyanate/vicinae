@@ -46,6 +46,7 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QWindow>
@@ -357,6 +358,13 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
   });
 }
 
+static bool isEditableTextFocus(QQuickWindow *window) {
+  auto *focus = window ? window->activeFocusItem() : nullptr;
+  if (!focus) return false;
+  if (!focus->inherits("QQuickTextInput") && !focus->inherits("QQuickTextEdit")) return false;
+  return !focus->property("readOnly").toBool();
+}
+
 bool LauncherWindow::eventFilter(QObject *obj, QEvent *event) {
   if (obj != m_window) return QObject::eventFilter(obj, event);
 
@@ -389,10 +397,13 @@ bool LauncherWindow::eventFilter(QObject *obj, QEvent *event) {
       auto *host = dynamic_cast<ViewHostBase *>(m_commandViewHost);
       if (host && host->inputFilter(ke)) return true;
     }
-    // unmodified keys (return included) belong to the focused component: forwarding
-    // them globally would steal text input or returns meant for local widgets such as
-    // text areas, overlays or the opened action panel.
-    if (ke->modifiers() != Qt::NoModifier &&
+    const bool hasCommandMods =
+        ke->modifiers().testAnyFlags(Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+    const bool editableText = isEditableTextFocus(m_window);
+    const bool isFormView = qobject_cast<FormViewBase *>(m_commandViewHost) != nullptr;
+    const bool allowGlobalUnmodified = viewOwnsInput && !editableText && !isFormView;
+
+    if ((hasCommandMods || allowGlobalUnmodified) &&
         forwardKey(ke->key(), static_cast<int>(ke->modifiers()), static_cast<int>(ke->nativeScanCode()))) {
       return true;
     }
@@ -680,14 +691,9 @@ bool LauncherWindow::forwardKey(int rawKey, int modifiers, int scanCode) {
                                  static_cast<quint32>(scanCode));
   const auto mods = press.mods();
   const int key = press.key();
-  const bool isReturn = key == Qt::Key_Return;
   const bool unmodified = (mods & ~Qt::KeypadModifier) == Qt::NoModifier;
 
-  // unmodified keys are regular text input, except return which the action panel
-  // knows how to handle
-  if (unmodified && !isReturn) return false;
-
-  if (unmodified && m_compacted) {
+  if (unmodified && key == Qt::Key_Return && m_compacted) {
     expand();
     return true;
   }

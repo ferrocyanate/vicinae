@@ -45,6 +45,7 @@ public:
   void clearSources();
 
   void rebuild();
+  void refreshVisibleAccessories();
   void setFilter(const QString &text);
 
   int rowCount(const QModelIndex &parent = {}) const override;

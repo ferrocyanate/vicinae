@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/views/fuzzy-section.hpp"
 #include "services/browser-extension-service.hpp"
+#include "ui/views/fuzzy-section.hpp"
 #include <QCoreApplication>
 #include <functional>
+#include <utility>
 
 using BrowserHistoryItem = BrowserExtensionService::BrowserHistoryItem;
 
@@ -18,8 +19,12 @@ class BrowserHistorySection : public FuzzySection<BrowserHistoryItem> {
 public:
   using SelectionHandler = std::function<void(const BrowserHistoryItem *item)>;
 
+  explicit BrowserHistorySection(QString titlePattern = tr("History ({count})"))
+      : m_titlePattern(std::move(titlePattern)) {}
+
   QString sectionName() const override {
-    return m_truncated ? tr("History ({count}+)") : tr("History ({count})");
+    if (m_truncated && m_titlePattern == tr("History ({count})")) return tr("History ({count}+)");
+    return m_titlePattern;
   }
 
   void setOnSelectionChanged(SelectionHandler handler) { m_onSelectionChanged = std::move(handler); }
@@ -40,9 +45,11 @@ protected:
   QString displayTitle(const BrowserHistoryItem &item) const override;
   QString displaySubtitle(const BrowserHistoryItem &item) const override;
   std::optional<ImageURL> displayIcon(const BrowserHistoryItem &item) const override;
+  AccessoryList displayAccessories(const BrowserHistoryItem &item) const override;
   std::unique_ptr<ActionPanelState> buildActionPanel(const BrowserHistoryItem &item) const override;
 
 private:
+  QString m_titlePattern;
   SelectionHandler m_onSelectionChanged;
   std::function<void()> m_onToggleDetail;
   bool m_detailVisible = false;

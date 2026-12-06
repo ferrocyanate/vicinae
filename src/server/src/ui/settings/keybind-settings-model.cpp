@@ -83,7 +83,7 @@ QString KeybindSettingsModel::validateShortcut(int row, int key, int modifiers) 
   if (row >= 0 && std::cmp_less(row, m_entries.size())) {
     excludeId = KeybindManager::instance()->idFor(static_cast<Keybind>(m_entries[row].keybindId));
   }
-  return shortcut_conflict::validate(shortcut, excludeId);
+  return shortcut_conflict::validate(shortcut, excludeId, /*allowSingleKey=*/true);
 }
 
 void KeybindSettingsModel::setShortcut(int row, int key, int modifiers) {

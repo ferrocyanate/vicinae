@@ -234,9 +234,13 @@ Item {
                     } else if (nav === 3) {
                         if (root.commandView && typeof root.commandView.moveLeft === "function")
                             root.commandView.moveLeft();
+                        else if (Launcher.forwardKey(event.key, event.modifiers, event.nativeScanCode))
+                            return true;
                     } else if (nav === 4) {
                         if (root.commandView && typeof root.commandView.moveRight === "function")
                             root.commandView.moveRight();
+                        else if (Launcher.forwardKey(event.key, event.modifiers, event.nativeScanCode))
+                            return true;
                         // qmllint enable missing-property
                     }
                     return true;
@@ -287,9 +291,9 @@ Item {
                     // qmllint disable missing-property
                     const navigatable = typeof root.commandView.moveLeft === "function";
 
-                    if (navigatable && event.modifiers == Qt.NoModifier) {
-                        event.accepted = root.commandView.moveLeft();
+                    if (navigatable && event.modifiers == Qt.NoModifier && root.commandView.moveLeft()) {
                         // qmllint enable missing-property
+                        event.accepted = true;
                     } else {
                         event.accepted = Launcher.forwardKey(event.key, event.modifiers, event.nativeScanCode);
                     }
@@ -303,22 +307,22 @@ Item {
                     // qmllint disable missing-property
                     const navigatable = typeof root.commandView.moveRight === "function";
 
-                    if (navigatable && event.modifiers == Qt.NoModifier) {
-                        event.accepted = root.commandView.moveRight();
+                    if (navigatable && event.modifiers == Qt.NoModifier && root.commandView.moveRight()) {
                         // qmllint enable missing-property
+                        event.accepted = true;
                     } else {
                         event.accepted = Launcher.forwardKey(event.key, event.modifiers, event.nativeScanCode);
                     }
                 }
                 Keys.onBacktabPressed: event => {
-                    event.accepted = false;
+                    event.accepted = Launcher.forwardKey(event.key, event.modifiers | Qt.ShiftModifier, event.nativeScanCode);
                 }
                 Keys.onTabPressed: event => {
                     if (Launcher.canAskAI) {
                         Launcher.handleTab();
                         event.accepted = true;
                     } else {
-                        event.accepted = false;
+                        event.accepted = Launcher.forwardKey(event.key, event.modifiers, event.nativeScanCode);
                     }
                 }
                 Keys.onPressed: event => {

@@ -172,21 +172,56 @@ export type BrowserInitRequest = {
 export type BrowserTabInfo = {
 	id: number;
 	windowId: number;
+	index?: number;
+	groupId?: number;
 	title: string;
 	url: string;
 	active: boolean;
+	incognito?: boolean;
 	muted: boolean;
+	mutedReason?: string;
 	audible: boolean;
 	lastAccessed: number;
 	pinned: boolean;
+	discarded?: boolean;
+	frozen?: boolean;
+	autoDiscardable?: boolean;
+	openerTabId?: number;
+}
+
+export type BrowserTabDelta = {
+	upsert?: BrowserTabInfo;
+	removeTabId?: number;
+	activateTabId?: number;
+	activateWindowId?: number;
+}
+
+export type BrowserWindowInfo = {
+	id: number;
+	focused: boolean;
+	incognito: boolean;
+	windowType: string;
+	state: string;
+	activeTabTitle?: string;
+}
+
+export type BrowserTabGroupInfo = {
+	id: number;
+	windowId: number;
+	title?: string;
+	color: string;
+	collapsed: boolean;
 }
 
 export type BrowserBookmarkInfo = {
 	id: string;
+	parentId?: string;
+	index?: number;
 	title: string;
 	url: string;
 	folder: string[];
 	dateAdded: number;
+	isFolder?: boolean;
 }
 
 export type BrowserHistoryItemInfo = {
@@ -195,6 +230,64 @@ export type BrowserHistoryItemInfo = {
 	url: string;
 	lastVisitTime: number;
 	visitCount: number;
+	typedCount?: number;
+}
+
+export type BrowserDownloadInfo = {
+	id: number;
+	filename: string;
+	url: string;
+	finalUrl?: string;
+	mime?: string;
+	state: string;
+	paused: boolean;
+	canResume: boolean;
+	danger?: string;
+	error?: string;
+	bytesReceived: number;
+	totalBytes: number;
+	startTime?: string;
+	estimatedEndTime?: string;
+	exists: boolean;
+}
+
+export type BrowserSessionEntryInfo = {
+	sessionId: string;
+	lastModified: number;
+	isWindow: boolean;
+	tab?: BrowserTabInfo;
+	windowTabs?: BrowserTabInfo[];
+}
+
+export type BrowserMediaItemInfo = {
+	tabId: number;
+	windowId: number;
+	pageTitle: string;
+	pageUrl: string;
+	mediaTitle?: string;
+	artist?: string;
+	paused: boolean;
+	muted: boolean;
+	volume: number;
+	currentTime: number;
+	duration: number;
+	playbackRate: number;
+	hasVideo: boolean;
+	updatedAtMs: number;
+}
+
+export type BrowserReadingListItemInfo = {
+	url: string;
+	title: string;
+	hasBeenRead: boolean;
+	creationTime: number;
+	lastUpdateTime: number;
+}
+
+export type BrowserPageInputInfo = {
+	id: string;
+	label: string;
+	value: string;
 }
 
 export type FileResult = {
@@ -269,6 +362,34 @@ class IpcService {
 
 	browserTabsChanged(tabs: BrowserTabInfo[]): Promise<void> {
 		return this.transport.request("Ipc/browserTabsChanged", { tabs});	
+	}
+
+	browserTabDelta(delta: BrowserTabDelta): Promise<void> {
+		return this.transport.request("Ipc/browserTabDelta", { delta});	
+	}
+
+	browserWindowsChanged(windows: BrowserWindowInfo[]): Promise<void> {
+		return this.transport.request("Ipc/browserWindowsChanged", { windows});	
+	}
+
+	browserTabGroupsChanged(groups: BrowserTabGroupInfo[]): Promise<void> {
+		return this.transport.request("Ipc/browserTabGroupsChanged", { groups});	
+	}
+
+	browserDownloadsChanged(downloads: BrowserDownloadInfo[]): Promise<void> {
+		return this.transport.request("Ipc/browserDownloadsChanged", { downloads});	
+	}
+
+	browserBookmarksChanged(): Promise<void> {
+		return this.transport.request("Ipc/browserBookmarksChanged", { });	
+	}
+
+	browserSessionsChanged(): Promise<void> {
+		return this.transport.request("Ipc/browserSessionsChanged", { });	
+	}
+
+	browserMediaChanged(items: BrowserMediaItemInfo[]): Promise<void> {
+		return this.transport.request("Ipc/browserMediaChanged", { items});	
 	}
 
 	browserPermissionsChanged(permissions: string[]): Promise<void> {

@@ -1,8 +1,7 @@
-// Popup script for Vicinae Extension
-
 const statusPin = document.getElementById('statusPin');
 const statusText = document.getElementById('statusText');
 const toggleBtn = document.getElementById('toggleBtn');
+const profileInput = document.getElementById('profileLabelInput');
 
 let currentState = 'disconnected';
 
@@ -12,16 +11,8 @@ function setStatus(state, text) {
   statusText.textContent = text;
 }
 
-// Check connection state on popup open
-chrome.runtime.sendMessage({ type: 'get_connection_state' }, (response) => {
-  if (response) {
-    updateFromState(response.state, response.manuallyDisconnected);
-  }
-});
-
 function updateFromState(state, manuallyDisconnected) {
   currentState = state;
-
   if (state === 'connected') {
     setStatus('connected', 'Connected');
     toggleBtn.textContent = 'Disconnect';
@@ -41,6 +32,12 @@ function updateFromState(state, manuallyDisconnected) {
   }
 }
 
+chrome.runtime.sendMessage({ type: 'get_connection_state' }, (response) => {
+  if (response) {
+    updateFromState(response.state, response.manuallyDisconnected);
+  }
+});
+
 toggleBtn.addEventListener('click', () => {
   if (currentState === 'connected' || currentState === 'connecting') {
     chrome.runtime.sendMessage({ type: 'disconnect_connection' });
@@ -49,29 +46,47 @@ toggleBtn.addEventListener('click', () => {
   }
 });
 
-// Listen for connection state changes
 chrome.runtime.onMessage.addListener((message) => {
   if (message.source === 'connection_state') {
     updateFromState(message.state, message.manuallyDisconnected);
   }
 });
 
-function bindPermissionToggle(toggle, permission) {
-  const request = { permissions: [permission] };
-  const refresh = () => chrome.permissions.contains(request, (granted) => {
-    toggle.checked = granted;
+chrome.storage.local.get(['vicinaeProfileLabel'], (res) => {
+  if (typeof res?.vicinaeProfileLabel === 'string') {
+    profileInput.value = res.vicinaeProfileLabel;
+  }
+});
+
+profileInput.addEventListener('change', () => {
+  chrome.storage.local.set({ vicinaeProfileLabel: profileInput.value.trim() }, () => {
+    chrome.runtime.sendMessage({ type: 'profile_label_changed' });
   });
+});
+
+function bindPermissionToggle(toggle, requestObj) {
+  const refresh = () => {
+    chrome.permissions.contains(requestObj, (granted) => {
+      toggle.checked = Boolean(granted);
+    });
+  };
 
   toggle.addEventListener('change', () => {
     if (toggle.checked) {
-      chrome.permissions.request(request, refresh);
+      chrome.permissions.request(requestObj, refresh);
     } else {
-      chrome.permissions.remove(request, refresh);
+      chrome.permissions.remove(requestObj, refresh);
     }
   });
 
   refresh();
 }
 
-bindPermissionToggle(document.getElementById('bookmarksToggle'), 'bookmarks');
-bindPermissionToggle(document.getElementById('historyToggle'), 'history');
+bindPermissionToggle(document.getElementById('bookmarksToggle'), { permissions: ['bookmarks'] });
+bindPermissionToggle(document.getElementById('historyToggle'), { permissions: ['history'] });
+bindPermissionToggle(document.getElementById('downloadsToggle'), {
+  permissions: ['downloads', 'downloads.open'],
+});
+bindPermissionToggle(document.getElementById('sessionsToggle'), { permissions: ['sessions'] });
+bindPermissionToggle(document.getElementById('readingListToggle'), { permissions: ['readingList'] });
+bindPermissionToggle(document.getElementById('allUrlsToggle'), { origins: ['<all_urls>'] });

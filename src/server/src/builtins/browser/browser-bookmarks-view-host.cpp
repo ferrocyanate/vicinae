@@ -1,47 +1,75 @@
-#include <QDateTime>
-#include <QLocale>
-#include <algorithm>
-#include <ranges>
-#include <set>
-#include <utility>
 #include "builtins/browser/browser-bookmarks-view-host.hpp"
-#include "actions/app-actions.hpp"
+#include "builtins/browser/browser-icons-ui.hpp"
+#include "builtins/browser/browser-permission-guard.hpp"
+#include "builtins/browser/browser-shortcuts-registry.hpp"
+#include "common/context.hpp"
 #include "navigation-controller.hpp"
 #include "service-registry.hpp"
-#include "services/toast/toast-service.hpp"
 #include "services/builtin-icon/builtin-icon.hpp"
 #include "theme/colors.hpp"
 #include "ui/action-panel/action.hpp"
 #include "ui/views/view-utils.hpp"
+#include <QDateTime>
+#include <QKeyEvent>
+#include <QLocale>
+#include <algorithm>
+#include <ranges>
+#include <set>
+#include <unordered_map>
 
 namespace {
 
 constexpr QStringView ALL_FOLDERS_ID = u"all";
 constexpr QStringView FOLDER_ID_PREFIX = u"folder:";
 constexpr QChar FOLDER_ID_SEPARATOR = u'\x1f';
-constexpr QStringView FOLDER_STORAGE_KEY = u"bookmarkFolder";
 constexpr QStringView DETAIL_STORAGE_KEY = u"showDetail";
 
 QString folderId(std::span<const std::string> folder) {
   QStringList parts;
   parts.reserve(folder.size());
-  for (const auto &name : folder) {
+  for (const auto &name : folder)
     parts.emplace_back(QString::fromStdString(name));
-  }
   return FOLDER_ID_PREFIX + parts.join(FOLDER_ID_SEPARATOR);
 }
 
 std::optional<std::vector<std::string>> parseFolderId(const QString &id) {
   if (!id.startsWith(FOLDER_ID_PREFIX)) return std::nullopt;
-
   return id.mid(FOLDER_ID_PREFIX.size()).split(FOLDER_ID_SEPARATOR) |
          std::views::transform([](const QString &name) { return name.toStdString(); }) |
          std::ranges::to<std::vector>();
 }
 
+const vicinae::browser_ui::PermissionStrings &permissionCfg() {
+  static const vicinae::browser_ui::PermissionStrings cfg{
+      .permission = BrowserExtensionService::BOOKMARKS_PERMISSION,
+      .needsPermissionTitle =
+          QCoreApplication::translate("BrowserBookmarksViewHost", "Bookmark access needed"),
+      .needsPermissionDesc = QCoreApplication::translate(
+          "BrowserBookmarksViewHost",
+          "Allow the Vicinae browser extension to read and organize your bookmarks."),
+      .needsUpdateTitle =
+          QCoreApplication::translate("BrowserBookmarksViewHost", "Browser extension update needed"),
+      .needsUpdateDesc = QCoreApplication::translate(
+          "BrowserBookmarksViewHost", "Update the Vicinae browser extension to search your bookmarks."),
+      .noBrowserTitle = QCoreApplication::translate("BrowserBookmarksViewHost", "No browser connected"),
+      .noBrowserDesc = QCoreApplication::translate(
+          "BrowserBookmarksViewHost",
+          "You need to connect at least one browser to vicinae using the browser extension in order to "
+          "use this command."),
+      .featureIcon = BuiltinIcon::Bookmark,
+  };
+  return cfg;
+}
+
 } // namespace
 
 QUrl BrowserBookmarksViewHost::qmlComponentUrl() const { return qml::componentUrl(u"BrowserBookmarksView"); }
+
+QString BrowserBookmarksViewHost::initialNavigationTitle() const { return tr("Bookmarks"); }
+
+ImageURL BrowserBookmarksViewHost::initialNavigationIcon() const {
+  return ImageURL(BuiltinIcon::Bookmark).setBackgroundTint(SemanticColor::Red);
+}
 
 QUrl BrowserBookmarksViewHost::qmlSearchAccessoryUrl() const {
   return qml::componentUrl(u"BookmarkFolderFilterAccessory");
@@ -56,7 +84,7 @@ void BrowserBookmarksViewHost::initialize() {
   initModel();
 
   model()->addSource(&m_section);
-  setSearchPlaceholderText(tr("Search bookmarks..."));
+  updateHeaderAndPlaceholder();
 
   m_detailVisible = command()->storage().getItem(DETAIL_STORAGE_KEY.toString()).toBool(false);
   m_section.setDetailVisible(m_detailVisible);
@@ -65,20 +93,66 @@ void BrowserBookmarksViewHost::initialize() {
     m_selected = bookmark ? std::optional(*bookmark) : std::nullopt;
     emit detailChanged();
   });
-
-  if (const auto saved = command()->storage().getItem(FOLDER_STORAGE_KEY.toString()); saved.isString()) {
-    m_folderFilter = parseFolderId(saved.toString());
-  }
+  m_section.setOnEnterFolder([this](const BrowserBookmark &folder) { enterFolder(folder); });
+  m_section.setOnGoBackFolder([this]() { goBackFolder(); });
 
   rebuildFolderFilter();
 
-  auto browser = context()->services->browserExtension();
-  connect(browser, &BrowserExtensionService::bookmarksChanged, this, &BrowserBookmarksViewHost::reload);
+  auto *browser = context()->services->browserExtension();
+  connect(browser, &BrowserExtensionService::bookmarksChanged, this,
+          &BrowserBookmarksViewHost::handleBrowsersChanged);
   connect(browser, &BrowserExtensionService::browsersChanged, this,
           &BrowserBookmarksViewHost::handleBrowsersChanged);
 }
 
 void BrowserBookmarksViewHost::loadInitialData() { handleBrowsersChanged(); }
+
+void BrowserBookmarksViewHost::textChanged(const QString &text) {
+  const bool wasEmpty = m_query.trimmed().isEmpty();
+  const bool nowEmpty = text.trimmed().isEmpty();
+  m_query = text;
+  if (wasEmpty != nowEmpty) applyFolderFilter(false);
+  ListViewHost::textChanged(text);
+}
+
+bool BrowserBookmarksViewHost::inputFilter(QKeyEvent *event) {
+  if (!event || event->type() != QEvent::KeyPress) return false;
+  const auto mods = event->modifiers() & ~Qt::KeypadModifier;
+  const Keyboard::Shortcut pressed(static_cast<Qt::Key>(event->key()), mods);
+  const auto *reg = vicinae::browser_ui::BrowserShortcutsRegistry::instance();
+  using SId = vicinae::browser_ui::BrowserShortcutId;
+
+  std::optional<Keyboard::Shortcut> backSc =
+      reg->isCustomized(SId::BookmarksParentFolder)
+          ? reg->shortcutFor(SId::BookmarksParentFolder)
+          : (reg->shortcutFor(SId::HubOpenBookmarks) ? reg->shortcutFor(SId::HubOpenBookmarks)
+                                                     : reg->shortcutFor(SId::BookmarksParentFolder));
+  if (backSc && backSc->isValid() && pressed == *backSc) {
+    if (!event->isAutoRepeat()) goBackFolder();
+    return true;
+  }
+
+  if (m_query.isEmpty() && mods == Qt::NoModifier) {
+    if (event->key() == Qt::Key_Left && m_folderFilter) {
+      if (!event->isAutoRepeat()) goBackFolder();
+      return true;
+    }
+    if (event->key() == Qt::Key_Right && m_selected && m_selected->isFolderNode()) {
+      if (!event->isAutoRepeat()) enterFolder(*m_selected);
+      return true;
+    }
+  }
+
+  if (const auto drillSc = reg->shortcutFor(SId::BookmarksDrillFolder);
+      drillSc && drillSc->isValid() && pressed == *drillSc && m_selected && m_selected->isFolderNode()) {
+    if (*drillSc != Keyboard::Shortcut(Qt::Key_Right) || m_query.isEmpty()) {
+      if (!event->isAutoRepeat()) enterFolder(*m_selected);
+      return true;
+    }
+  }
+
+  return ListViewHost::inputFilter(event);
+}
 
 void BrowserBookmarksViewHost::handleBrowsersChanged() {
   if (const auto access = context()->services->browserExtension()->permissionAccess(
@@ -89,29 +163,25 @@ void BrowserBookmarksViewHost::handleBrowsersChanged() {
   }
 
   if (m_access == Access::Granted) context()->services->browserExtension()->fetchBookmarks();
-
   reload();
 }
 
 void BrowserBookmarksViewHost::reload() {
-  const auto browser = context()->services->browserExtension();
+  const auto *browser = context()->services->browserExtension();
   const bool fetching = browser->isFetchingBookmarks();
-
   setLoading(fetching);
 
   if (m_access == Access::Granted) {
     auto bookmarks = browser->bookmarks();
-
-    // keep the list in its loading state instead of flashing the empty view
     if (fetching && bookmarks.empty()) return;
-
     m_bookmarks = std::move(bookmarks);
   } else {
     m_bookmarks.clear();
   }
 
   rebuildFolderFilter();
-  applyFolderFilter();
+  updateHeaderAndPlaceholder();
+  applyFolderFilter(true);
 
   if (m_access != Access::Granted) setActions(emptyActionPanel());
 }
@@ -119,23 +189,32 @@ void BrowserBookmarksViewHost::reload() {
 void BrowserBookmarksViewHost::rebuildFolderFilter() {
   std::vector<std::vector<std::string>> folders;
   std::set<std::vector<std::string>> seen;
+  std::unordered_map<std::string, int> childCounts;
+  childCounts.reserve(m_bookmarks.size());
 
   for (const auto &bookmark : m_bookmarks) {
+    if (!bookmark.folder.empty()) {
+      childCounts[BrowserBookmarksSection::folderCountKey(bookmark.browserId, bookmark.folder)]++;
+    }
     for (size_t depth = 1; depth <= bookmark.folder.size(); ++depth) {
       std::vector<std::string> prefix(bookmark.folder.begin(), bookmark.folder.begin() + depth);
       if (seen.insert(prefix).second) folders.emplace_back(std::move(prefix));
     }
+    if (bookmark.isFolderNode()) {
+      auto path = bookmark.folder;
+      path.push_back(bookmark.title);
+      if (seen.insert(path).second) folders.emplace_back(std::move(path));
+    }
   }
+
+  m_section.setFolderChildCounts(std::move(childCounts));
 
   QVariantList items;
   items.reserve(folders.size() + 1);
   items.emplace_back(QVariantMap{
       {QStringLiteral("id"), ALL_FOLDERS_ID.toString()},
       {QStringLiteral("displayName"), tr("All Bookmarks")},
-      {QStringLiteral("iconSource"), qml::imageSourceFor(ImageURL(BuiltinIcon::Bookmark))},
   });
-
-  const auto folderIcon = qml::imageSourceFor(ImageURL(BuiltinIcon::Folder));
 
   for (const auto &folder : folders) {
     items.emplace_back(QVariantMap{
@@ -143,28 +222,108 @@ void BrowserBookmarksViewHost::rebuildFolderFilter() {
         {QStringLiteral("displayName"),
          QString::fromStdString(folder | std::views::join_with(std::string_view{" / "}) |
                                 std::ranges::to<std::string>())},
-        {QStringLiteral("iconSource"), folderIcon},
     });
   }
 
   m_folderFilterModel.setItems(items);
-
-  // the saved folder may be gone, but only trust that once bookmarks are actually loaded
   if (m_folderFilter && !m_bookmarks.empty() && !seen.contains(*m_folderFilter)) m_folderFilter.reset();
+
+  if (!m_autoRedirectApplied && !m_folderFilter && !m_bookmarks.empty()) {
+    const auto &prefs = context()->services->browserExtension()->preferences();
+    if (prefs.autoRedirectBookmarks && !prefs.bookmarksRedirectFolder.empty()) {
+      const QString target = QString::fromStdString(prefs.bookmarksRedirectFolder).trimmed();
+      for (const auto &folder : folders) {
+        const std::string joined =
+            folder | std::views::join_with(std::string_view{"/"}) | std::ranges::to<std::string>();
+        if (QString::fromStdString(folder.back()).compare(target, Qt::CaseInsensitive) == 0 ||
+            QString::fromStdString(joined).compare(target, Qt::CaseInsensitive) == 0) {
+          m_folderFilter = folder;
+          m_redirectedFolder = folder;
+          break;
+        }
+      }
+      m_autoRedirectApplied = true;
+    }
+  }
 
   emit currentFolderFilterChanged();
 }
 
-void BrowserBookmarksViewHost::applyFolderFilter() {
-  if (!m_folderFilter) {
-    m_section.setItems(m_bookmarks);
+void BrowserBookmarksViewHost::updateHeaderAndPlaceholder() {
+  if (!m_folderFilter || m_folderFilter->empty()) {
+    setNavigationTitle(tr("Bookmarks"));
+    setSearchPlaceholderText(tr("Search in Bookmarks..."));
     return;
   }
 
-  m_section.setItems(m_bookmarks | std::views::filter([&](const BrowserBookmark &b) {
-                       return b.isInFolder(*m_folderFilter);
-                     }) |
-                     std::ranges::to<std::vector>());
+  QStringList parts;
+  parts.reserve(static_cast<qsizetype>(m_folderFilter->size()));
+  for (const auto &seg : *m_folderFilter) {
+    parts.emplace_back(QString::fromStdString(seg));
+  }
+  setNavigationTitle(parts.back());
+  setSearchPlaceholderText(tr("Search in %1...").arg(parts.join(QStringLiteral(" > "))));
+}
+
+void BrowserBookmarksViewHost::enterFolder(const BrowserBookmark &folder) {
+  auto next = folder.folder;
+  next.push_back(folder.title);
+  setFolderFilter(folderId(next));
+}
+
+void BrowserBookmarksViewHost::goBackFolder() {
+  if (!m_folderFilter) {
+    context()->navigation->popCurrentView();
+    return;
+  }
+  if ((m_redirectedFolder && *m_folderFilter == *m_redirectedFolder) || m_folderFilter->size() <= 1) {
+    m_redirectedFolder.reset();
+    setFolderFilter(ALL_FOLDERS_ID.toString());
+    return;
+  }
+  auto parent = *m_folderFilter;
+  parent.pop_back();
+  setFolderFilter(folderId(parent));
+}
+
+void BrowserBookmarksViewHost::applyFolderFilter(bool preserveSelection) {
+  const bool inSubfolder = m_folderFilter.has_value();
+  const bool redirectedRoot = m_folderFilter && m_redirectedFolder && *m_folderFilter == *m_redirectedFolder;
+  const bool searching = !m_query.trimmed().isEmpty();
+  m_section.setInSubfolder(inSubfolder);
+  m_section.setRedirectedRoot(redirectedRoot);
+  m_section.setSearching(searching);
+
+  std::vector<BrowserBookmark> filtered;
+  filtered.reserve(m_bookmarks.size());
+
+  for (const auto &b : m_bookmarks) {
+    if (searching) {
+      if (!m_folderFilter || b.isInFolder(*m_folderFilter)) {
+        if (!b.isFolderNode()) filtered.push_back(b);
+      }
+    } else if (!m_folderFilter) {
+      if (!b.isFolderNode() || b.folder.empty()) filtered.push_back(b);
+    } else {
+      if (b.folder == *m_folderFilter) filtered.push_back(b);
+    }
+  }
+
+  std::ranges::stable_sort(filtered, [](const BrowserBookmark &a, const BrowserBookmark &b) {
+    if (a.isFolderNode() != b.isFolderNode()) return a.isFolderNode();
+    return a.index.value_or(0) < b.index.value_or(0);
+  });
+
+  if (preserveSelection) {
+    m_section.setItems(std::move(filtered), true);
+  } else {
+    m_section.setItems(std::move(filtered), false);
+    if (!searching) m_section.notifyChanged();
+  }
+  if (model()->rowCount() == 0 && m_access == Access::Granted) {
+    setActions(emptyActionPanel());
+    emit accessChanged();
+  }
 }
 
 void BrowserBookmarksViewHost::toggleDetail() {
@@ -183,10 +342,12 @@ QVariantList BrowserBookmarksViewHost::detailMetadata() const {
 
   metadata.emplace_back(QVariantMap{{QStringLiteral("label"), tr("Title")},
                                     {QStringLiteral("value"), QString::fromStdString(m_selected->title)}});
-  metadata.emplace_back(QVariantMap{{QStringLiteral("type"), QStringLiteral("link")},
-                                    {QStringLiteral("label"), tr("URL")},
-                                    {QStringLiteral("value"), url},
-                                    {QStringLiteral("url"), url}});
+  if (!m_selected->isFolderNode()) {
+    metadata.emplace_back(QVariantMap{{QStringLiteral("type"), QStringLiteral("link")},
+                                      {QStringLiteral("label"), tr("URL")},
+                                      {QStringLiteral("value"), url},
+                                      {QStringLiteral("url"), url}});
+  }
 
   if (!m_selected->folder.empty()) {
     metadata.emplace_back(QVariantMap{{QStringLiteral("label"), tr("Folder")},
@@ -209,100 +370,66 @@ QString BrowserBookmarksViewHost::currentFolderFilter() const {
 
 void BrowserBookmarksViewHost::setFolderFilter(const QString &id) {
   auto filter = parseFolderId(id);
-
   if (filter == m_folderFilter) return;
 
   m_folderFilter = std::move(filter);
-  command()->storage().setItem(FOLDER_STORAGE_KEY.toString(), id);
+  if (!m_folderFilter) m_redirectedFolder.reset();
   emit currentFolderFilterChanged();
-  applyFolderFilter();
+  updateHeaderAndPlaceholder();
+  applyFolderFilter(false);
 }
 
 QString BrowserBookmarksViewHost::emptyTitle() const {
-  switch (m_access) {
-  case Access::NeedsPermission:
-    return tr("Bookmark access needed");
-  case Access::NeedsUpdate:
-    return tr("Browser extension update needed");
-  case Access::NoBrowser:
-    return tr("No browser connected");
-  case Access::Granted:
-    break;
+  if (m_access == Access::Granted) {
+    if (!m_query.trimmed().isEmpty()) return tr("No matching bookmarks");
+    return m_folderFilter ? tr("Empty folder") : tr("No bookmarks found");
   }
-  return {};
+  return vicinae::browser_ui::permissionEmptyTitle(m_access, permissionCfg());
 }
 
 QString BrowserBookmarksViewHost::emptyDescription() const {
-  switch (m_access) {
-  case Access::NeedsPermission:
-    return tr("Allow the Vicinae browser extension to read your bookmarks. Your browser will ask you to "
-              "confirm.");
-  case Access::NeedsUpdate:
-    return tr("Update the Vicinae browser extension to search your bookmarks.");
-  case Access::NoBrowser:
-    return tr("You need to connect at least one browser to vicinae using the browser extension in order to "
-              "use this command.");
-  case Access::Granted:
-    break;
+  if (m_access == Access::Granted) {
+    if (!m_query.trimmed().isEmpty()) {
+      return m_folderFilter ? tr("Press Back to Parent Folder or clear search to widen results.")
+                            : tr("Try a different search term.");
+    }
+    if (m_folderFilter) return tr("Press Shift+Space or Left arrow to go back to the parent folder.");
+    return tr("Add bookmarks in your browser to see them here.");
   }
-  return {};
+  return vicinae::browser_ui::permissionEmptyDescription(m_access, permissionCfg());
 }
 
 ImageUrl BrowserBookmarksViewHost::emptyIcon() const {
-  switch (m_access) {
-  case Access::NeedsPermission:
-    return ImageUrl(ImageURL(BuiltinIcon::Lock).setFill(SemanticColor::Orange));
-  case Access::NeedsUpdate:
-    return ImageUrl(ImageURL(BuiltinIcon::Bookmark).setFill(SemanticColor::Orange));
-  case Access::NoBrowser:
-    return ImageUrl(ImageURL(BuiltinIcon::Link).setFill(SemanticColor::Red));
-  case Access::Granted:
-    break;
+  if (m_access == Access::Granted) {
+    using IId = vicinae::browser_ui::BrowserIconId;
+    return ImageUrl(
+        vicinae::browser_ui::browserIconImage(m_folderFilter ? IId::BookmarkFolder : IId::BookmarkFallback));
   }
-  return {};
+  return vicinae::browser_ui::permissionEmptyIcon(m_access, permissionCfg());
 }
 
 std::unique_ptr<ActionPanelState> BrowserBookmarksViewHost::emptyActionPanel() {
-  if (m_access == Access::Granted) return nullptr;
-
-  auto panel = std::make_unique<ListActionPanelState>();
-  auto section = panel->createSection();
-
-  if (m_access == Access::NeedsPermission) {
-    const auto browsers = context()->services->browserExtension()->browsers();
-    bool first = true;
-
-    for (const auto &browser : browsers) {
-      if (!browser.canRequestPermission(BrowserExtensionService::BOOKMARKS_PERMISSION) ||
-          browser.hasPermission(BrowserExtensionService::BOOKMARKS_PERMISSION))
-        continue;
-
-      auto allow = new StaticAction(
-          tr("Allow in %1").arg(QString::fromStdString(browser.name)), BuiltinIcon::Lock,
-          [id = browser.id](ApplicationContext *ctx) {
-            ctx->services->browserExtension()
-                ->requestPermission(id, BrowserExtensionService::BOOKMARKS_PERMISSION)
-                .then(ctx->navigation.get(), [ctx](const std::expected<void, std::string> &result) {
-                  if (!result) {
-                    ctx->services->toastService()->failure(
-                        tr("Failed to request access: %1").arg(QString::fromStdString(result.error())));
-                    return;
-                  }
-                  ctx->navigation->showHud(tr("Check your browser to allow access"));
-                });
-          });
-
-      if (std::exchange(first, false)) allow->setShortcut(Keyboard::Shortcut::enter());
-      section->addAction(allow);
-    }
-
-    return panel;
+  if (m_access != Access::Granted) {
+    return vicinae::browser_ui::buildPermissionEmptyActions(context(), m_access,
+                                                            BrowserExtensionService::BOOKMARKS_PERMISSION);
   }
-
-  auto docs =
-      new OpenInBrowserAction(QUrl("https://docs.vicinae.com/browser-extension"), tr("Open documentation"));
-  docs->setShortcut(Keyboard::Shortcut::enter());
-  section->addAction(docs);
-
+  auto panel = std::make_unique<ListActionPanelState>();
+  if (m_folderFilter) {
+    auto *sec = panel->createSection();
+    const bool atRedirectRoot = m_redirectedFolder && *m_folderFilter == *m_redirectedFolder;
+    auto *back = new StaticAction(atRedirectRoot ? tr("Show All Folders") : tr("Back to Parent Folder"),
+                                  BuiltinIcon::ArrowLeft,
+                                  [this](ApplicationContext *) { goBackFolder(); });
+    const auto *reg = vicinae::browser_ui::BrowserShortcutsRegistry::instance();
+    using SId = vicinae::browser_ui::BrowserShortcutId;
+    if (reg->isCustomized(SId::BookmarksParentFolder)) {
+      reg->apply(back, SId::BookmarksParentFolder);
+    } else if (const auto hubBm = reg->shortcutFor(SId::HubOpenBookmarks); hubBm && hubBm->isValid()) {
+      back->setShortcut(*hubBm);
+    } else {
+      reg->apply(back, SId::BookmarksParentFolder);
+    }
+    sec->addAction(back);
+  }
   return panel;
 }

@@ -55,6 +55,58 @@ Item {
         anchorItem: statusAnchor
         title: Launcher.toastActive ? Launcher.toastTitle : Launcher.navigationTitle
 
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.height / 2
+            visible: Launcher.toastActive
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+
+                GradientStop {
+                    position: 0.0
+                    color: Config.withAlpha(toast.stateColor, Theme.isDark ? 0.26 : 0.18)
+                }
+                GradientStop {
+                    position: 0.35
+                    color: Config.withAlpha(toast.stateColor, Theme.isDark ? 0.12 : 0.08)
+                }
+                GradientStop {
+                    position: 0.85
+                    color: Config.withAlpha(toast.stateColor, 0)
+                }
+                GradientStop {
+                    position: 1.0
+                    color: "transparent"
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.height / 3
+            anchors.rightMargin: parent.height / 3
+            height: 1
+            visible: Launcher.toastActive
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+
+                GradientStop {
+                    position: 0.0
+                    color: Qt.rgba(1, 1, 1, 0.36)
+                }
+                GradientStop {
+                    position: 0.3
+                    color: Config.withAlpha(toast.stateColor, 0.55)
+                }
+                GradientStop {
+                    position: 1.0
+                    color: Config.withAlpha(toast.stateColor, 0)
+                }
+            }
+        }
+
         FooterNavStatus {
             id: navStatus
             anchors.left: parent.left

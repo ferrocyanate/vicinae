@@ -1,16 +1,19 @@
 #include "browser-extension.hpp"
 #include "actions/app-actions.hpp"
-#include "services/builtin-icon/builtin-icon.hpp"
+#include "builtins/browser/browser-shortcuts-registry.hpp"
+#include "builtins/browser/browser-icons-registry.hpp"
+#include "builtins/browser/browser-shortcuts-view-host.hpp"
 #include "builtins/browser/browser-tabs-view-host.hpp"
-#include "builtins/browser/browser-bookmarks-view-host.hpp"
-#include "builtins/browser/browser-history-view-host.hpp"
-#include "ui/views/empty-view-host.hpp"
 #include "builtins/shortcut/shortcut-form-view-host.hpp"
-#include "navigation-controller.hpp"
-#include "services/toast/toast-service.hpp"
-#include "services/browser-extension-service.hpp"
 #include "command/single-view-command-context.hpp"
+#include "navigation-controller.hpp"
+#include "service-registry.hpp"
+#include "services/browser-extension-service.hpp"
+#include "services/builtin-icon/builtin-icon.hpp"
+#include "services/toast/toast-service.hpp"
 #include "theme/colors.hpp"
+#include "ui/views/empty-view-host.hpp"
+#include "vicinae.hpp"
 #include <QCoreApplication>
 #include <QFuture>
 #include <vector>
@@ -67,7 +70,6 @@ class CreateShortcutFromActiveBrowserTabCommand : public GuardedBuiltinCallbackC
     }
 
     auto view = new ShortcutFormViewHost;
-
     view->setPrefilledValues(tab->url.c_str(), tab->title.c_str());
     controller.context()->navigation->pushView(view);
   }
@@ -77,47 +79,18 @@ class SearchBrowserTabsCommand : public GuardedBuiltinCallbackCommand {
   Q_DECLARE_TR_FUNCTIONS(SearchBrowserTabsCommand)
 
   QString id() const override { return "browse-tabs"; }
-  QString name() const override { return tr("Search Browser Tabs"); }
-  QString description() const override { return tr("Search tabs from all connected browsers"); }
+  QString name() const override { return tr("Switch Tabs"); }
+  QString description() const override {
+    return tr("Unified browser hub: Switch tabs, Web & Lucky Search, Bookmarks, History, Downloads, "
+              "Sessions, Groups & Media");
+  }
   ImageURL iconUrl() const override {
     return ImageURL(BuiltinIcon::AppWindowSidebarLeft).setBackgroundTint(SemanticColor::Red);
   }
 
   void execute(CommandController &controller) const override {
-    if (guard(controller)) { return; }
+    if (guard(controller)) return;
     controller.context()->navigation->pushView(new BrowserTabsViewHost);
-  }
-};
-
-class SearchBrowserBookmarksCommand : public GuardedBuiltinCallbackCommand {
-  Q_DECLARE_TR_FUNCTIONS(SearchBrowserBookmarksCommand)
-
-  QString id() const override { return "browse-bookmarks"; }
-  QString name() const override { return tr("Search Browser Bookmarks"); }
-  QString description() const override { return tr("Search bookmarks from all connected browsers"); }
-  ImageURL iconUrl() const override {
-    return ImageURL(BuiltinIcon::Bookmark).setBackgroundTint(SemanticColor::Red);
-  }
-
-  void execute(CommandController &controller) const override {
-    if (guard(controller)) { return; }
-    controller.context()->navigation->pushView(new BrowserBookmarksViewHost);
-  }
-};
-
-class SearchBrowserHistoryCommand : public GuardedBuiltinCallbackCommand {
-  Q_DECLARE_TR_FUNCTIONS(SearchBrowserHistoryCommand)
-
-  QString id() const override { return "browse-history"; }
-  QString name() const override { return tr("Search Browser History"); }
-  QString description() const override { return tr("Search browsing history from all connected browsers"); }
-  ImageURL iconUrl() const override {
-    return ImageURL(BuiltinIcon::Clock).setBackgroundTint(SemanticColor::Red);
-  }
-
-  void execute(CommandController &controller) const override {
-    if (guard(controller)) { return; }
-    controller.context()->navigation->pushView(new BrowserHistoryViewHost);
   }
 };
 
@@ -178,16 +151,44 @@ class ClearBrowserHistoryCommand : public BuiltinCallbackCommand {
                     return;
                   }
                 }
-                toast->success(tr("History cleared"));
+                toast->success(tr("Browser history cleared"));
               });
         });
   }
 };
 
+class ConfigureBrowserShortcutsCommand : public BuiltinCallbackCommand {
+  Q_DECLARE_TR_FUNCTIONS(ConfigureBrowserShortcutsCommand)
+
+  QString id() const override { return "browser-shortcuts"; }
+  QString name() const override { return tr("Configure Browser Shortcuts"); }
+  QString description() const override {
+    return tr("Customize keyboard shortcuts per browser view and resolve same-view overlaps");
+  }
+  ImageURL iconUrl() const override {
+    return ImageURL(BuiltinIcon::Keyboard).setBackgroundTint(SemanticColor::Red);
+  }
+
+  void execute(CommandController &controller) const override {
+    controller.context()->navigation->pushView(new BrowserShortcutsViewHost);
+  }
+};
+
 BrowserExtension::BrowserExtension() {
+  vicinae::browser_ui::BrowserShortcutsRegistry::instance()->initializeStorage(Omnicast::dataDir() /
+                                                                               "browser" / "shortcuts.json");
+  vicinae::browser_ui::BrowserIconsRegistry::instance()->initializeStorage(Omnicast::dataDir() / "browser" /
+                                                                           "icons.json");
   registerCommand<SearchBrowserTabsCommand>();
-  registerCommand<SearchBrowserBookmarksCommand>();
-  registerCommand<SearchBrowserHistoryCommand>();
-  registerCommand<ClearBrowserHistoryCommand>();
+  registerCommand<ConfigureBrowserShortcutsCommand>();
   registerCommand<CreateShortcutFromActiveBrowserTabCommand>();
+  registerCommand<ClearBrowserHistoryCommand>();
+}
+
+void BrowserExtension::initialized(const vicinae::browser::BrowserPreferences &preferences) const {
+  ServiceRegistry::instance()->browserExtension()->setPreferences(preferences);
+}
+
+void BrowserExtension::preferencesChanged(const vicinae::browser::BrowserPreferences &preferences) const {
+  ServiceRegistry::instance()->browserExtension()->setPreferences(preferences);
 }

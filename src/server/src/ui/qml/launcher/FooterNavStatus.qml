@@ -16,7 +16,7 @@ Item {
     readonly property real naturalWidth: (navIcon.visible ? navIcon.width + row.spacing : 0) + navTitle.implicitWidth
 
     implicitWidth: clickable ? 20 : row.implicitWidth
-    implicitHeight: Math.max(row.implicitHeight, clickable ? 26 : 0)
+    implicitHeight: Math.max(row.implicitHeight, 26)
 
     Rectangle {
         visible: root.clickable && (mouseArea.containsMouse || Launcher.footerPanel.open)
@@ -32,7 +32,7 @@ Item {
         id: row
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: 9
 
         ViciImage {
             id: navIcon
@@ -41,6 +41,7 @@ Item {
             source: root.clickable ? Img.icon(BuiltinIcon.Vicinae).withFillColor(Theme.textMuted) : Launcher.navigationIcon
             visible: root.showIcon && (root.clickable || Launcher.navigationIcon.valid)
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -0.5
         }
 
         Text {

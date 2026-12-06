@@ -67,6 +67,19 @@ static const std::unordered_map<QString, Qt::Key> keyMap = [](){
 		{"\\", Qt::Key_Backslash},
 		{"'", Qt::Key_Apostrophe},
 		{"`", Qt::Key_QuoteLeft},
+		{"~", Qt::Key_AsciiTilde},
+		{"!", Qt::Key_Exclam},
+		{"?", Qt::Key_Question},
+		{"_", Qt::Key_Underscore},
+		{"<", Qt::Key_Less},
+		{">", Qt::Key_Greater},
+		{":", Qt::Key_Colon},
+		{"\"", Qt::Key_QuoteDbl},
+		{"*", Qt::Key_Asterisk},
+		{"&", Qt::Key_Ampersand},
+		{"%", Qt::Key_Percent},
+		{"#", Qt::Key_NumberSign},
+		{"|", Qt::Key_Bar},
 		{"^", Qt::Key_AsciiCircum},
 		{"@", Qt::Key_At},
 		{"$", Qt::Key_Dollar},
@@ -173,6 +186,12 @@ Qt::Key resolveKey(Qt::Key key, quint32 scanCode) {
 }
 
 KeyPress::KeyPress(Qt::Key key, Qt::KeyboardModifiers mods, quint32 scanCode) {
+  // numpad enter is uniformized with the regular return key; Shift+Tab delivers Key_Backtab on Qt platforms
+  if (key == Qt::Key_Enter) key = Qt::Key_Return;
+  if (key == Qt::Key_Backtab) {
+    key = Qt::Key_Tab;
+    mods |= Qt::ShiftModifier;
+  }
   // numpad enter is uniformized with the regular return key
   if (key == Qt::Key_Enter) key = Qt::Key_Return;
 
@@ -180,13 +199,26 @@ KeyPress::KeyPress(Qt::Key key, Qt::KeyboardModifiers mods, quint32 scanCode) {
   const Qt::Key primary = normalizeToLatin(levels.base.value_or(key));
   m_candidates[0] = Shortcut(primary, mods);
 
-  if (!levels.shifted) return;
+  auto appendCandidate = [&](const Shortcut &candidate) {
+    for (std::size_t i = 0; i < m_count; ++i) {
+      if (m_candidates[i] == candidate) return;
+    }
+    if (m_count < m_candidates.size()) m_candidates[m_count++] = candidate;
+  };
 
-  const Qt::Key shifted = normalizeToLatin(*levels.shifted);
-  if (shifted == primary) return;
+  if (levels.shifted) {
+    const Qt::Key shifted = normalizeToLatin(*levels.shifted);
+    appendCandidate(Shortcut(shifted, mods));
+  }
 
-  m_candidates[1] = Shortcut(shifted, mods);
-  m_count = 2;
+  // Match shifted non-alphanumeric symbols (e.g. Shift+= producing '+') against
+  // bindings written directly for that symbol without an explicit "shift" modifier.
+  if (mods.testFlag(Qt::ShiftModifier)) {
+    const Qt::Key normalizedKey = normalizeToLatin(key);
+    if (const auto ch = printableCharForKey(normalizedKey); ch && !ch->isLetterOrNumber()) {
+      appendCandidate(Shortcut(normalizedKey, mods & ~Qt::ShiftModifier));
+    }
+  }
 }
 
 KeyPress::KeyPress(const QKeyEvent &event)

@@ -4,6 +4,8 @@
 #include <optional>
 #include <string>
 #include "builtins/browser/browser-history-model.hpp"
+#include "services/builtin-icon/builtin-icon.hpp"
+#include "theme/colors.hpp"
 #include "ui/image/image-url.hpp"
 #include "ui/views/list-view-host.hpp"
 
@@ -23,6 +25,10 @@ signals:
 
 public:
   QUrl qmlComponentUrl() const override;
+  QString initialNavigationTitle() const override { return tr("History"); }
+  ImageURL initialNavigationIcon() const override {
+    return ImageURL(BuiltinIcon::Clock).setBackgroundTint(SemanticColor::Red);
+  }
   QVariantMap qmlProperties() override;
   void initialize() override;
   void loadInitialData() override;
@@ -48,7 +54,11 @@ private:
   void reload();
   void toggleDetail();
 
-  BrowserHistorySection m_section;
+  BrowserHistorySection m_todaySection{tr("Today ({count})")};
+  BrowserHistorySection m_yesterdaySection{tr("Yesterday ({count})")};
+  BrowserHistorySection m_weekSection{tr("This Week ({count})")};
+  BrowserHistorySection m_olderSection{tr("Older ({count})")};
+
   QTimer m_searchThrottle;
   bool m_searchPending = false;
   std::string m_query;

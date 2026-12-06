@@ -56,6 +56,19 @@ export type KeyEquivalent =
 	| "\\"
 	| "'"
 	| "`"
+	| "~"
+	| "!"
+	| "?"
+	| "_"
+	| "<"
+	| ">"
+	| ":"
+	| '"'
+	| "*"
+	| "&"
+	| "%"
+	| "#"
+	| "|"
 	| "§"
 	| "^"
 	| "@"
@@ -119,6 +132,6 @@ export namespace Keyboard {
 
 	export type Shortcut = {
 		key: KeyEquivalent;
-		modifiers: KeyModifier[];
+		modifiers?: KeyModifier[];
 	};
 }
