@@ -265,8 +265,7 @@ void BrowserWebSearchSection::clear() {
 }
 
 void BrowserWebSearchSection::setQueryAndSuggestions(const QString &query,
-                                                     const std::vector<WebSuggestion> &suggestions,
-                                                     bool useDuckDuckGoLucky) {
+                                                     const std::vector<WebSuggestion> &suggestions) {
   const QString trimmed = query.trimmed();
   m_query = query;
   m_isLucky = query.startsWith(u' ') && !trimmed.isEmpty();
@@ -281,7 +280,7 @@ void BrowserWebSearchSection::setQueryAndSuggestions(const QString &query,
       m_targetTab ? tr("Tab") : (m_browserName.isEmpty() ? tr("Browser") : m_browserName);
 
   if (m_isLucky) {
-    const std::string luckyUrl = buildWebSearchUrl(trimmed.toStdString(), true, useDuckDuckGoLucky);
+    const std::string luckyUrl = buildWebSearchUrl(trimmed.toStdString(), true);
     m_rows.push_back({
         .kind = Row::Kind::LuckySearch,
         .id = QStringLiteral("lucky:%1").arg(trimmed),
@@ -295,7 +294,7 @@ void BrowserWebSearchSection::setQueryAndSuggestions(const QString &query,
     for (const auto &s : suggestions) {
       const QString st = s.text.trimmed();
       if (st.isEmpty() || st.compare(trimmed, Qt::CaseInsensitive) == 0) continue;
-      const std::string sugUrl = buildWebSearchUrl(st.toStdString(), true, useDuckDuckGoLucky);
+      const std::string sugUrl = buildWebSearchUrl(st.toStdString(), true);
       m_rows.push_back({
           .kind = Row::Kind::LuckySearch,
           .id = QStringLiteral("lucky-sug:%1").arg(st),
@@ -325,7 +324,7 @@ void BrowserWebSearchSection::setQueryAndSuggestions(const QString &query,
         .accessories = {{.text = tr("URL"), .color = SemanticColor::Green, .fillBackground = true}},
     });
   } else {
-    const std::string searchUrl = buildWebSearchUrl(trimmed.toStdString(), false, false);
+    const std::string searchUrl = buildWebSearchUrl(trimmed.toStdString(), false);
     m_rows.push_back({
         .kind = Row::Kind::SearchGoogle,
         .id = QStringLiteral("google:%1").arg(trimmed),
@@ -384,7 +383,7 @@ void BrowserWebSearchSection::setQueryAndSuggestions(const QString &query,
       }
     }
 
-    const std::string sugUrl = buildWebSearchUrl(st.toStdString(), false, false);
+    const std::string sugUrl = buildWebSearchUrl(st.toStdString(), false);
     m_rows.push_back({
         .kind = Row::Kind::Suggestion,
         .id = QStringLiteral("sug:%1").arg(st),

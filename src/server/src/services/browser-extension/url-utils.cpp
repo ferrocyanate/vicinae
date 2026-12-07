@@ -200,14 +200,11 @@ std::vector<InternalBrowserPage> internalBrowserPages(std::string_view scheme) {
   return out;
 }
 
-std::string buildWebSearchUrl(std::string_view query, bool lucky, bool useDuckDuckGoLucky) {
+std::string buildWebSearchUrl(std::string_view query, bool lucky) {
   const QByteArray encoded =
       QUrl::toPercentEncoding(QString::fromUtf8(query.data(), static_cast<qsizetype>(query.size())));
   const std::string encodedStr(encoded.constData(), static_cast<size_t>(encoded.size()));
-  if (lucky) {
-    if (useDuckDuckGoLucky) { return std::format("https://duckduckgo.com/?q=%21+{}", encodedStr); }
-    return std::format("https://www.google.com/search?q={}&btnI=1", encodedStr);
-  }
+  if (lucky) { return std::format("https://www.google.com/search?q={}&btnI=1", encodedStr); }
   return std::format("https://www.google.com/search?q={}", encodedStr);
 }
 
@@ -222,24 +219,44 @@ QString decodeBasicHtmlEntities(QString text) {
   return text.trimmed();
 }
 
-bool isGoogleDomain(const QString &hostLower) {
+bool isGoogleMainSearchHost(const QString &hostLower) {
   if (hostLower == QLatin1String("google.com") || hostLower == QLatin1String("www.google.com")) return true;
-  if (hostLower.endsWith(QLatin1String(".google.com"))) return true;
-  // Country TLDs like google.co.in, www.google.co.uk, google.de
   static const QRegularExpression re(QStringLiteral("^(?:www\\.)?google\\.[a-z]{2,}(?:\\.[a-z]{2})?$"));
   return re.match(hostLower).hasMatch();
 }
 
-std::optional<std::string> unwrapLuckyCandidate(const QString &raw, int depth = 0) {
-  if (depth >= 3) return std::nullopt;
-  const QString cleaned = decodeBasicHtmlEntities(raw);
+bool isGoogleDomain(const QString &hostLower) {
+  if (isGoogleMainSearchHost(hostLower)) return true;
+  if (hostLower.endsWith(QLatin1String(".google.com"))) return true;
+  static const QRegularExpression subRe(
+      QStringLiteral("^[a-z0-9-]+\\.google\\.[a-z]{2,}(?:\\.[a-z]{2})?$"));
+  return subRe.match(hostLower).hasMatch();
+}
+
+bool isGoogleNonDestinationUrl(const QUrl &url, const QString &hostLower) {
+  if (!isGoogleDomain(hostLower)) return false;
+  const QString path = url.path().toLower();
+  if (path.startsWith(QLatin1String("/sorry")) || path.startsWith(QLatin1String("/httpservice")) ||
+      path.startsWith(QLatin1String("/preferences")) || path == QLatin1String("/webhp")) {
+    return true;
+  }
+  if (isGoogleMainSearchHost(hostLower) && path.startsWith(QLatin1String("/search")) &&
+      QUrlQuery(url).hasQueryItem(QStringLiteral("q"))) {
+    return true;
+  }
+  return false;
+}
+
+std::optional<std::string> unwrapLuckyCandidate(const QString &raw, int depth = 0, bool fromHtml = false) {
+  if (depth >= 4) return std::nullopt;
+  const QString cleaned = fromHtml ? decodeBasicHtmlEntities(raw) : raw.trimmed();
   if (cleaned.isEmpty() || cleaned.startsWith(u'#') || cleaned.startsWith(u"javascript:", Qt::CaseInsensitive) ||
       cleaned.startsWith(u"data:", Qt::CaseInsensitive)) {
     return std::nullopt;
   }
 
   static const QUrl kGoogleBase(QStringLiteral("https://www.google.com/"));
-  QUrl url(cleaned);
+  QUrl url = QUrl::fromEncoded(cleaned.toUtf8(), QUrl::TolerantMode);
   if (url.isRelative()) { url = kGoogleBase.resolved(url); }
   if (!url.isValid()) return std::nullopt;
 
@@ -250,48 +267,87 @@ std::optional<std::string> unwrapLuckyCandidate(const QString &raw, int depth = 
   if (host.isEmpty()) return std::nullopt;
 
   if (isGoogleDomain(host)) {
-    if (url.path() == QLatin1String("/url")) {
+    if (url.path().compare(QLatin1String("/url"), Qt::CaseInsensitive) == 0) {
       const QUrlQuery q(url);
-      QString target = q.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded);
-      if (target.isEmpty()) target = q.queryItemValue(QStringLiteral("url"), QUrl::FullyDecoded);
-      if (!target.isEmpty()) { return unwrapLuckyCandidate(target, depth + 1); }
+      QString target = q.queryItemValue(QStringLiteral("q"), QUrl::FullyEncoded);
+      if (target.isEmpty()) target = q.queryItemValue(QStringLiteral("url"), QUrl::FullyEncoded);
+      if (!target.isEmpty()) {
+        const QString decodedTarget = QString::fromUtf8(QByteArray::fromPercentEncoding(target.toUtf8()));
+        return unwrapLuckyCandidate(decodedTarget, depth + 1, false);
+      }
+      return std::nullopt;
     }
-    return std::nullopt;
+    if (isGoogleNonDestinationUrl(url, host)) return std::nullopt;
   }
 
-  return url.toString().toStdString();
+  return url.toEncoded().toStdString();
 }
 
 } // namespace
 
 bool isGoogleLuckyUrl(std::string_view url) {
-  const QUrl qurl(QString::fromUtf8(url.data(), static_cast<qsizetype>(url.size())));
+  const QUrl qurl = QUrl::fromEncoded(QByteArray::fromRawData(url.data(), static_cast<qsizetype>(url.size())),
+                                      QUrl::TolerantMode);
   if (!qurl.isValid()) return false;
   if (!isGoogleDomain(qurl.host().toLower())) return false;
   const QUrlQuery q(qurl);
   return q.hasQueryItem(QStringLiteral("btnI"));
 }
 
+bool isGoogleChallengeOrSearchLoopUrl(std::string_view url) {
+  const QUrl qurl = QUrl::fromEncoded(QByteArray::fromRawData(url.data(), static_cast<qsizetype>(url.size())),
+                                      QUrl::TolerantMode);
+  if (!qurl.isValid()) return false;
+  return isGoogleNonDestinationUrl(qurl, qurl.host().toLower());
+}
+
+std::string luckyFallbackSearchUrl(std::string_view luckyUrl) {
+  const QUrl qurl = QUrl::fromEncoded(
+      QByteArray::fromRawData(luckyUrl.data(), static_cast<qsizetype>(luckyUrl.size())), QUrl::TolerantMode);
+  if (!qurl.isValid()) return std::string{luckyUrl};
+  const QUrlQuery q(qurl);
+  const QString encodedQuery = q.queryItemValue(QStringLiteral("q"), QUrl::FullyEncoded);
+  if (encodedQuery.isEmpty()) return std::string{luckyUrl};
+  return std::format("https://www.google.com/search?q={}", encodedQuery.toStdString());
+}
+
 std::optional<std::string> extractGoogleLuckyTarget(int httpStatus, std::string_view locationHeader,
                                                     std::string_view htmlBody) {
   if (!locationHeader.empty()) {
     const QString loc = QString::fromUtf8(locationHeader.data(), static_cast<qsizetype>(locationHeader.size()));
-    if (auto unwrapped = unwrapLuckyCandidate(loc)) { return unwrapped; }
-    // 3xx pointing directly to a Google /url?q=... wrapper already handled inside unwrapLuckyCandidate.
-    if (httpStatus >= 300 && httpStatus < 400 && isGoogleDomain(QUrl(loc).host().toLower()) &&
-        QUrl(loc).path().startsWith(QLatin1String("/sorry"))) {
+    const QUrl locUrl = QUrl::fromEncoded(loc.toUtf8(), QUrl::TolerantMode);
+    if (locUrl.isValid() && isGoogleNonDestinationUrl(locUrl, locUrl.host().toLower())) {
       return std::nullopt;
     }
+    if (auto unwrapped = unwrapLuckyCandidate(loc, 0, false)) { return unwrapped; }
+    if (httpStatus >= 300 && httpStatus < 400) { return std::nullopt; }
   }
 
   if (htmlBody.empty()) return std::nullopt;
   const QString body = QString::fromUtf8(htmlBody.data(), static_cast<qsizetype>(htmlBody.size()));
 
-  static const QRegularExpression metaRe(
-      QStringLiteral("<meta[^>]+http-equiv\\s*=\\s*[\"']?refresh[\"']?[^>]+content\\s*=\\s*[\"'][^\"']*url=([^\"';\\s>]+)[\"']"),
+  if (body.contains(QLatin1String("/httpservice/retry/enablejs"), Qt::CaseInsensitive) ||
+      body.contains(QLatin1String("/sorry/index"), Qt::CaseInsensitive)) {
+    return std::nullopt;
+  }
+
+  static const QRegularExpression metaTagRe(QStringLiteral("<meta\\b[^>]*>"),
+                                            QRegularExpression::CaseInsensitiveOption);
+  static const QRegularExpression httpEquivRefreshRe(
+      QStringLiteral("http-equiv\\s*=\\s*(?:[\"']\\s*refresh\\s*[\"']|refresh\\b)"),
       QRegularExpression::CaseInsensitiveOption);
-  if (const auto m = metaRe.match(body); m.hasMatch()) {
-    if (auto unwrapped = unwrapLuckyCandidate(m.captured(1))) { return unwrapped; }
+  static const QRegularExpression contentUrlRe(
+      QStringLiteral("content\\s*=\\s*(?:[\"'][^\"']*?url\\s*=\\s*([^\"';>\\s]+)[\"']|[^\\s>]*?url=([^\"';>\\s]+))"),
+      QRegularExpression::CaseInsensitiveOption);
+
+  auto metaIt = metaTagRe.globalMatch(body);
+  while (metaIt.hasNext()) {
+    const QString tag = metaIt.next().captured(0);
+    if (!httpEquivRefreshRe.match(tag).hasMatch()) continue;
+    if (const auto cm = contentUrlRe.match(tag); cm.hasMatch()) {
+      const QString rawTarget = !cm.captured(1).isEmpty() ? cm.captured(1) : cm.captured(2);
+      if (auto unwrapped = unwrapLuckyCandidate(rawTarget, 0, true)) { return unwrapped; }
+    }
   }
 
   const bool looksLikeRedirectNotice = body.contains(QLatin1String("Redirect Notice"), Qt::CaseInsensitive) ||
@@ -301,11 +357,13 @@ std::optional<std::string> extractGoogleLuckyTarget(int httpStatus, std::string_
                                          QRegularExpression::CaseInsensitiveOption);
   auto it = hrefRe.globalMatch(body);
   while (it.hasNext()) {
-    const QString href = it.next().captured(1);
-    const bool isRedirectLink = href.startsWith(QLatin1String("/url?"), Qt::CaseInsensitive) ||
-                                href.contains(QLatin1String("google.com/url?"), Qt::CaseInsensitive);
+    const QString href = decodeBasicHtmlEntities(it.next().captured(1));
+    const QUrl hrefUrl = QUrl::fromEncoded(href.toUtf8(), QUrl::TolerantMode);
+    const bool isRedirectLink =
+        hrefUrl.isValid() && hrefUrl.path().compare(QLatin1String("/url"), Qt::CaseInsensitive) == 0 &&
+        (hrefUrl.isRelative() || isGoogleDomain(hrefUrl.host().toLower()));
     if (!looksLikeRedirectNotice && !isRedirectLink) continue;
-    if (auto unwrapped = unwrapLuckyCandidate(href)) { return unwrapped; }
+    if (auto unwrapped = unwrapLuckyCandidate(href, 0, false)) { return unwrapped; }
   }
 
   return std::nullopt;

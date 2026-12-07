@@ -106,6 +106,7 @@ public:
   virtual Future<void> executePageSearch(int tabId, const std::string &inputId, const std::string &query,
                                          bool submit) = 0;
   virtual Future<void> searchDefault(const std::string &query, const std::string &disposition) = 0;
+  virtual Future<ipc_gen::BrowserLuckyResult> resolveLucky(const std::string &url) = 0;
 
   // Ask the browser to show its permission page. Granting it requires user interaction in the browser.
   virtual Future<void> requestPermission(const std::string &permission) = 0;
@@ -139,6 +140,7 @@ public:
   static constexpr std::string_view SESSIONS_PERMISSION = "sessions";
   static constexpr std::string_view READING_LIST_PERMISSION = "readingList";
   static constexpr std::string_view ALL_URLS_PERMISSION = "<all_urls>";
+  static constexpr std::string_view WEB_REQUEST_PERMISSION = "webRequest";
   static constexpr std::chrono::seconds BOOKMARKS_CACHE_TTL{300};
   static constexpr int HISTORY_MAX_RESULTS = 200;
   static constexpr int DOWNLOADS_MAX_RESULTS = 150;
@@ -406,6 +408,7 @@ public:
                                  bool submit);
   Future<void> searchDefault(const std::string &browserId, const std::string &query,
                              const std::string &disposition = "newTab");
+  Future<ipc_gen::BrowserLuckyResult> resolveLucky(const std::string &browserId, const std::string &url);
 
   // Permissions
   Future<void> requestPermission(const std::string &browserId, std::string_view permission);

@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSslConfiguration>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -11,6 +12,10 @@ WebSuggestClient::WebSuggestClient(QObject *parent) : QObject(parent) {
   m_debounce.setSingleShot(true);
   m_debounce.setInterval(DEBOUNCE_MS);
   connect(&m_debounce, &QTimer::timeout, this, &WebSuggestClient::fetchNow);
+
+  QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
+  sslConfig.setAllowedNextProtocols({QSslConfiguration::ALPNProtocolHTTP2});
+  m_nam.connectToHostEncrypted(QStringLiteral("suggestqueries.google.com"), 443, sslConfig);
 }
 
 WebSuggestClient::~WebSuggestClient() { clear(); }

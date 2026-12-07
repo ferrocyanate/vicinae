@@ -4,27 +4,10 @@
 #include "command/preference-schema.hpp"
 #include "services/browser-extension/browser-preferences.hpp"
 
-template <> struct glz::meta<vicinae::browser::LuckySearchProvider> {
-  using enum vicinae::browser::LuckySearchProvider;
-  static constexpr auto value = glz::enumerate("google", Google, "duckduckgo", DuckDuckGo);
-};
-
 template <> struct PreferenceSchema<vicinae::browser::BrowserPreferences> {
   Q_DECLARE_TR_FUNCTIONS(BrowserPreferences)
 
 public:
-  PreferenceMeta luckyProvider{
-      .title = tr("I'm Feeling Lucky provider"),
-      .description = tr("Search engine used when prefixing a query with a leading space in Web Search mode"),
-      .options =
-          [] {
-            using P = vicinae::browser::LuckySearchProvider;
-            return std::vector<Preference::DropdownData::Option>{
-                option(P::Google, tr("Google (I'm Feeling Lucky)")),
-                option(P::DuckDuckGo, tr("DuckDuckGo (!Bang Redirect)")),
-            };
-          },
-  };
   PreferenceMeta includeAllWindows{
       .title = tr("Show All Windows View"),
       .description =

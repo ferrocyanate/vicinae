@@ -290,6 +290,11 @@ export type BrowserPageInputInfo = {
 	value: string;
 }
 
+export type BrowserLuckyResult = {
+	targetUrl?: string;
+	challenged: boolean;
+}
+
 export type FileResult = {
 	path: string;
 	score: number;

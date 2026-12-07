@@ -75,7 +75,7 @@ TEST_CASE("BrowserLocalStateStore persists frecency and tab aliases across reloa
   std::filesystem::remove(tempFile);
 }
 
-TEST_CASE("browserInternalScheme and buildWebSearchUrl handle schemes and Lucky engines", "[browser-utils]") {
+TEST_CASE("browserInternalScheme and buildWebSearchUrl handle schemes and Google Search", "[browser-utils]") {
   CHECK(browserInternalScheme("Brave Browser") == "brave");
   CHECK(browserInternalScheme("Vivaldi Snapshot") == "vivaldi");
   CHECK(browserInternalScheme("Google Chrome") == "chrome");
@@ -85,30 +85,62 @@ TEST_CASE("browserInternalScheme and buildWebSearchUrl handle schemes and Lucky 
   REQUIRE_FALSE(pages.empty());
   CHECK(pages.front().url.starts_with("brave://"));
 
-  CHECK(buildWebSearchUrl("qt 6", false, false) == "https://www.google.com/search?q=qt%206");
-  CHECK(buildWebSearchUrl("qt 6", true, false) == "https://www.google.com/search?q=qt%206&btnI=1");
-  CHECK(buildWebSearchUrl("qt 6", true, true) == "https://duckduckgo.com/?q=%21+qt%206");
+  CHECK(buildWebSearchUrl("qt 6", false) == "https://www.google.com/search?q=qt%206");
+  CHECK(buildWebSearchUrl("qt 6", true) == "https://www.google.com/search?q=qt%206&btnI=1");
+  CHECK(luckyFallbackSearchUrl("https://www.google.com/search?q=c%2B%2B%20std&btnI=1") ==
+        "https://www.google.com/search?q=c%2B%2B%20std");
 }
 
-TEST_CASE("extractGoogleLuckyTarget unwraps redirects and skips Redirect Notice", "[browser-utils]") {
+TEST_CASE("extractGoogleLuckyTarget unwraps redirects, allows Google services, and rejects challenges",
+          "[browser-utils]") {
   CHECK(isGoogleLuckyUrl("https://www.google.com/search?q=qt&btnI=1"));
   CHECK_FALSE(isGoogleLuckyUrl("https://www.google.com/search?q=qt"));
-  CHECK_FALSE(isGoogleLuckyUrl("https://duckduckgo.com/?q=%21+qt"));
+
+  CHECK(isGoogleChallengeOrSearchLoopUrl("https://www.google.com/sorry/index?continue=x"));
+  CHECK(isGoogleChallengeOrSearchLoopUrl("https://www.google.com/httpservice/retry/enablejs"));
+  CHECK(isGoogleChallengeOrSearchLoopUrl("https://www.google.com/search?q=youtube"));
+  CHECK_FALSE(isGoogleChallengeOrSearchLoopUrl("https://translate.google.co.in/"));
 
   CHECK(extractGoogleLuckyTarget(302, "https://doc.qt.io/qt-6/", "") == "https://doc.qt.io/qt-6/");
   CHECK(extractGoogleLuckyTarget(
             302, "https://www.google.com/url?q=https%3A%2F%2Fgithub.com%2Fvicinaehq%2Fvicinae&sa=U", "") ==
         "https://github.com/vicinaehq/vicinae");
 
+  // Google-owned services must resolve directly instead of falling back to Redirect Notice
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/url?q=https://translate.google.co.in/", "") ==
+        "https://translate.google.co.in/");
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/url?q=https://docs.google.com/document/create",
+                                 "") == "https://docs.google.com/document/create");
+  CHECK(extractGoogleLuckyTarget(
+            302,
+            "https://www.google.com/url?q=https://accounts.google.com/InteractiveLogin%3Fservice%3Dmail", "") ==
+        "https://accounts.google.com/InteractiveLogin?service=mail");
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/url?q=https://www.google.com/", "") ==
+        "https://www.google.com/");
+
+  // Preserve inner %2B without corrupting into '+'
+  CHECK(extractGoogleLuckyTarget(
+            302, "https://www.google.com/url?q=https://example.com/search%3Fq%3Dc%252B%252B%26page%3D2&sa=U",
+            "") == "https://example.com/search?q=c%2B%2B&page=2");
+
   const std::string noticeHtml =
       R"(<html><head><title>Redirect Notice</title></head><body>Redirecting you to <a href="/url?q=https%3A%2F%2Fexample.org%2Fdocs%3Fa%3D1%26b%3D2&amp;sa=D">link</a></body></html>)";
   CHECK(extractGoogleLuckyTarget(200, "", noticeHtml) == "https://example.org/docs?a=1&b=2");
 
+  const std::string localizedNoticeHtml =
+      R"(<html><body><a href="https://www.google.co.in/url?q=https://maps.google.com/&amp;sa=U">here</a></body></html>)";
+  CHECK(extractGoogleLuckyTarget(200, "", localizedNoticeHtml) == "https://maps.google.com/");
+
   const std::string metaHtml =
-      R"(<html><head><meta http-equiv="refresh" content="0;url=https://vicinae.com/"></head></html>)";
+      R"(<html><head><meta content="0;url=https://vicinae.com/" http-equiv="refresh"></head></html>)";
   CHECK(extractGoogleLuckyTarget(200, "", metaHtml) == "https://vicinae.com/");
 
   CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/sorry/index?continue=x", "") == std::nullopt);
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/search?q=youtube", "") == std::nullopt);
+  CHECK(extractGoogleLuckyTarget(302, "https://www.google.com/httpservice/retry/enablejs", "") ==
+        std::nullopt);
+  CHECK(extractGoogleLuckyTarget(200, "", "<html><a href=\"/httpservice/retry/enablejs\">js</a></html>") ==
+        std::nullopt);
   CHECK(extractGoogleLuckyTarget(200, "", "<html><body>Normal Google footer</body></html>") == std::nullopt);
 }
 

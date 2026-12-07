@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vicinae",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Zero-polling Chromium bridge for Vicinae: tabs, windows, tab groups, bookmarks, history, downloads, sessions, and media controls.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzJJ1NvXdH9icI8RBvTHyAcEalNNNcHE8tgSwL6xRMiE/pe05Diu4AExIIEcF0OAGnEPzE4dLPjdqINoUwJggy3fgbLD1bvXKYKQrNrfO8MHCGqv2t5VTjm9Uo7yUYAapTfSc82roxmZWBuzP19Hu2N3eMlKsuTrEysHzyrMG4pzneP50riF2ptnLsLlz++78Q69BND1t+G3zAzwj1ps9gBfXUJyWo2O/ShLamwiVF/YWYZQs8K+PzpGpVb6zg9bta19rhrKu3xzMFojxZWyczaEzHaVXljSpJnde79FMmgAqMOT3PzxRcXZ0Mk/u7FZGVeB0zmMMRQtHEAAmlOJA3QIDAQAB",
   "icons": {
@@ -24,7 +24,11 @@
     "alarms",
     "storage",
     "scripting",
-    "search"
+    "search",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "*://*.google.com/*"
   ],
   "optional_permissions": [
     "bookmarks",

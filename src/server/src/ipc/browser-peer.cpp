@@ -11,7 +11,7 @@ AbstractBrowserPeer::Future<void> IpcBrowserPeer::activateTabOnly(int tabId) {
 
 AbstractBrowserPeer::Future<void> IpcBrowserPeer::navigateTab(int tabId, const std::string &url,
                                                               std::optional<bool> focus) {
-  return m_ipc.callbrowserNavigateTab(tabId, url, focus);
+  return m_ipc.callbrowserNavigateTab(tabId, url, focus, FETCH_TIMEOUT);
 }
 
 AbstractBrowserPeer::Future<std::string> IpcBrowserPeer::toggleFocusPopup(int tabId) {
@@ -28,7 +28,7 @@ AbstractBrowserPeer::Future<void> IpcBrowserPeer::closeTabs(const std::vector<in
 
 AbstractBrowserPeer::Future<ipc_gen::BrowserTabInfo>
 IpcBrowserPeer::createTab(const std::string &url, std::optional<int> windowId, std::optional<bool> active) {
-  return m_ipc.callbrowserCreateTab(url, windowId, active);
+  return m_ipc.callbrowserCreateTab(url, windowId, active, FETCH_TIMEOUT);
 }
 
 AbstractBrowserPeer::Future<void> IpcBrowserPeer::updateTab(int tabId, std::optional<bool> pinned,
@@ -232,6 +232,11 @@ AbstractBrowserPeer::Future<void> IpcBrowserPeer::executePageSearch(int tabId, c
 AbstractBrowserPeer::Future<void> IpcBrowserPeer::searchDefault(const std::string &query,
                                                                 const std::string &disposition) {
   return m_ipc.callbrowserSearchDefault(query, disposition);
+}
+
+AbstractBrowserPeer::Future<ipc_gen::BrowserLuckyResult>
+IpcBrowserPeer::resolveLucky(const std::string &url) {
+  return m_ipc.callbrowserResolveLucky(url, FETCH_TIMEOUT);
 }
 
 AbstractBrowserPeer::Future<void> IpcBrowserPeer::requestPermission(const std::string &permission) {

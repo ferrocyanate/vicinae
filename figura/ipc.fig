@@ -213,6 +213,11 @@ struct BrowserPageInputInfo {
   value: string;
 };
 
+struct BrowserLuckyResult {
+  targetUrl?: string;
+  challenged: bool;
+};
+
 struct FileResult {
   path: string;
   score: uint;
@@ -340,6 +345,7 @@ service Ipc {
   client fn browserScanPageInputs(tabId: int) => BrowserPageInputInfo[];
   client fn browserExecutePageSearch(tabId: int, inputId: string, query: string, submit: bool) => void;
   client fn browserSearchDefault(query: string, disposition: string) => void;
+  client fn browserResolveLucky(url: string) => BrowserLuckyResult;
 
   client fn browserRequestPermission(permission: string) => void;
 }

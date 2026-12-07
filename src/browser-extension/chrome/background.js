@@ -67,6 +67,14 @@ import {
   scanPageInputs,
   searchDefault,
 } from './lib/media-search.js';
+import {
+  isGoogleLuckyUrl,
+  markLuckyFallbackWindow,
+  maybeInterceptLuckyFallbackTab,
+  registerLuckyListeners,
+  resolveGoogleLucky,
+  trackLuckyFallbackTab,
+} from './lib/lucky-resolve.js';
 
 const HOST_NAME = 'com.vicinae.vicinae';
 const PROTOCOL_VERSION = 3;
@@ -204,11 +212,20 @@ async function openPermissionPage(permission) {
 const REQUEST_HANDLERS = {
   'browser/focus-tab': (d) => focusTab(d),
   'browser/activate-tab-only': (d) => activateTabOnly(d),
-  'browser/navigate-tab': (d) => navigateTab(d),
+  'browser/navigate-tab': (d) => {
+    if (isGoogleLuckyUrl(d.url)) trackLuckyFallbackTab(d.tabId);
+    return navigateTab(d);
+  },
   'browser/toggle-focus-popup': (d) => toggleFocusPopup(d),
   'browser/close-tab': (d) => closeTab(d),
   'browser/close-tabs': (d) => closeTabs(d),
-  'browser/create-tab': (d) => createTab(d),
+  'browser/create-tab': async (d) => {
+    const lucky = isGoogleLuckyUrl(d.url);
+    if (lucky) markLuckyFallbackWindow();
+    const tab = await createTab(d);
+    if (lucky && tab?.id !== undefined) trackLuckyFallbackTab(tab.id);
+    return tab;
+  },
   'browser/update-tab': (d) => updateTab(d),
   'browser/duplicate-tab': async (d) => {
     const duplicated = await duplicateTab(d);
@@ -243,7 +260,10 @@ const REQUEST_HANDLERS = {
   'browser/move-tab': (d) => moveTab(d),
   'browser/set-tab-title': (d) => setTabTitle(d),
 
-  'browser/create-window': (d) => createWindow(d),
+  'browser/create-window': (d) => {
+    if (Array.isArray(d.urls) && d.urls.some(isGoogleLuckyUrl)) markLuckyFallbackWindow();
+    return createWindow(d);
+  },
   'browser/focus-window': (d) => focusWindow(d),
   'browser/close-window': (d) => closeWindow(d),
   'browser/merge-windows': (d) => mergeWindows(d),
@@ -374,6 +394,7 @@ const REQUEST_HANDLERS = {
   'browser/scan-page-inputs': (d) => scanPageInputs(d),
   'browser/execute-page-search': (d) => executePageSearch(d),
   'browser/search-default': (d) => searchDefault(d),
+  'browser/resolve-lucky': (d) => resolveGoogleLucky(d.url),
   'browser/request-permission': ({ permission }) => openPermissionPage(permission),
 };
 
@@ -601,7 +622,10 @@ chrome.tabs.onCreated.addListener((tab) => {
   }
 });
 
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) {
+    maybeInterceptLuckyFallbackTab(tabId, changeInfo.url);
+  }
   if (port && connectionState === 'connected' && tab.id !== undefined) {
     notifyNative('browser/tab-delta', buildTabUpsertDelta(tab));
     if (changeInfo.audible !== undefined || changeInfo.mutedInfo !== undefined) {
@@ -731,6 +755,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true;
 });
 
+registerLuckyListeners();
 bindOptionalApiListeners();
 setConnectionState('disconnected');
 connectToNativeHost();

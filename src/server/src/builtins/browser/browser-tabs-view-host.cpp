@@ -2,6 +2,7 @@
 #include "builtins/browser/browser-extension.hpp"
 #include "builtins/browser/browser-icons-ui.hpp"
 #include "builtins/browser/browser-shortcuts-registry.hpp"
+#include "builtins/browser/lucky-resolver.hpp"
 #include "common/context.hpp"
 #include "navigation-controller.hpp"
 #include "service-registry.hpp"
@@ -166,6 +167,7 @@ void BrowserTabsViewHost::loadInitialData() {
   auto *browser = context()->services->browserExtension();
   browser->fetchMediaSessions();
   browser->fetchBookmarks();
+  if (m_searchMode == SearchMode::WebSearch) prewarmGoogleLucky(browser);
   reload(false);
 }
 
@@ -176,18 +178,21 @@ void BrowserTabsViewHost::onReactivated() {
   auto *browser = context()->services->browserExtension();
   browser->fetchMediaSessions();
   browser->fetchBookmarks();
+  if (m_searchMode == SearchMode::WebSearch) prewarmGoogleLucky(browser);
   reload(true);
 }
 
 void BrowserTabsViewHost::onActivate() {
   m_isViewActive = true;
   updateMediaTimer();
+  if (m_searchMode == SearchMode::WebSearch) prewarmGoogleLucky(context()->services->browserExtension());
   model()->refreshVisibleAccessories();
 }
 
 void BrowserTabsViewHost::onDeactivate() {
   m_isViewActive = false;
   m_reloadTimer.stop();
+  cancelGoogleLuckyPrefetch();
   updateMediaTimer();
 }
 
@@ -196,6 +201,7 @@ void BrowserTabsViewHost::beforePop() {
   m_isViewActive = false;
   m_reloadTimer.stop();
   m_mediaTimer.stop();
+  cancelGoogleLuckyPrefetch();
 }
 
 void BrowserTabsViewHost::attachSources(const std::vector<SectionSource *> &sources) {
@@ -269,6 +275,14 @@ void BrowserTabsViewHost::toggleSearchMode() {
   context()->services->toastService()->success(m_searchMode == SearchMode::Filter
                                                    ? tr("Switched to Filter Mode")
                                                    : tr("Switched to Web Search Mode"));
+
+  if (m_searchMode == SearchMode::WebSearch) {
+    prewarmGoogleLucky(context()->services->browserExtension());
+    updateGoogleLuckyQueryPrefetch(context()->services->browserExtension(), effectiveBrowserId(),
+                                   m_currentQuery);
+  } else {
+    cancelGoogleLuckyPrefetch();
+  }
 
   if (m_searchMode == SearchMode::WebSearch && !m_currentQuery.trimmed().isEmpty()) {
     m_suggestClient.requestSuggestions(m_currentQuery);
@@ -382,6 +396,13 @@ void BrowserTabsViewHost::textChanged(const QString &text) {
   }
 
   updatePlaceholder();
+
+  if (m_searchMode == SearchMode::WebSearch) {
+    prewarmGoogleLucky(context()->services->browserExtension());
+    updateGoogleLuckyQueryPrefetch(context()->services->browserExtension(), effectiveBrowserId(), text);
+  } else {
+    cancelGoogleLuckyPrefetch();
+  }
 
   if (m_searchMode == SearchMode::WebSearch && !text.trimmed().isEmpty()) {
     const QString trimmed = text.trimmed();
@@ -718,8 +739,7 @@ void BrowserTabsViewHost::syncSections(const std::vector<WebSuggestion> &suggest
       ListViewHost::textChanged(QString());
       setActions(emptyActionPanel());
     } else {
-      const bool useDdg = prefs.luckyProvider == LuckySearchProvider::DuckDuckGo;
-      m_webSection.setQueryAndSuggestions(m_currentQuery, suggestions, useDdg);
+      m_webSection.setQueryAndSuggestions(m_currentQuery, suggestions);
       ListViewHost::textChanged(QString());
       if (restoreSelection && model()->rowCount() > 0) model()->refreshActionPanel();
     }
@@ -965,12 +985,7 @@ QString BrowserTabsViewHost::emptyTitle() const {
 }
 
 QString BrowserTabsViewHost::emptyDescription() const {
-  if (m_isLuckyOnboarding) {
-    const auto &prefs = context()->services->browserExtension()->preferences();
-    const QString eng =
-        prefs.luckyProvider == LuckySearchProvider::DuckDuckGo ? tr("DuckDuckGo") : tr("Google");
-    return tr("Type to search %1 directly, bypassing local tabs.").arg(eng);
-  }
+  if (m_isLuckyOnboarding) { return tr("Type to search Google directly, bypassing local tabs."); }
   if (m_searchMode == SearchMode::Filter && !m_currentQuery.trimmed().isEmpty()) {
     return tr("Press / to switch to Web Search Mode, or ' to clear filter.");
   }

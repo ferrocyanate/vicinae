@@ -58,6 +58,8 @@ public:
   QVariantMap qmlProperties() override;
   void initialize() override;
   void loadInitialData() override;
+  void onDeactivate() override;
+  void beforePop() override;
   void textChanged(const QString &text) override;
   bool inputFilter(QKeyEvent *event) override;
 

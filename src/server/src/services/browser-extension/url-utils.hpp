@@ -20,8 +20,10 @@ std::optional<std::string> normalizeNavigableUrl(std::string_view input);
 
 std::string browserInternalScheme(std::string_view browserName, std::string_view engine = {});
 std::vector<InternalBrowserPage> internalBrowserPages(std::string_view scheme);
-std::string buildWebSearchUrl(std::string_view query, bool lucky = false, bool useDuckDuckGoLucky = false);
+std::string buildWebSearchUrl(std::string_view query, bool lucky = false);
 bool isGoogleLuckyUrl(std::string_view url);
+bool isGoogleChallengeOrSearchLoopUrl(std::string_view url);
+std::string luckyFallbackSearchUrl(std::string_view luckyUrl);
 std::optional<std::string> extractGoogleLuckyTarget(int httpStatus, std::string_view locationHeader,
                                                     std::string_view htmlBody);
 

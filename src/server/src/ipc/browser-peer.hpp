@@ -86,6 +86,7 @@ public:
   Future<void> executePageSearch(int tabId, const std::string &inputId, const std::string &query,
                                  bool submit) override;
   Future<void> searchDefault(const std::string &query, const std::string &disposition) override;
+  Future<ipc_gen::BrowserLuckyResult> resolveLucky(const std::string &url) override;
 
   Future<void> requestPermission(const std::string &permission) override;
 

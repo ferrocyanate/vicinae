@@ -1166,6 +1166,16 @@ BrowserExtensionService::Future<void> BrowserExtensionService::searchDefault(con
   return it->peer->searchDefault(query, disposition);
 }
 
+BrowserExtensionService::Future<ipc_gen::BrowserLuckyResult>
+BrowserExtensionService::resolveLucky(const std::string &browserId, const std::string &url) {
+  auto it = findById(browserId);
+  if (it == m_browsers.end()) return ipc_gen::Result<ipc_gen::BrowserLuckyResult>::fail("No such browser");
+  if (!it->supportsV3() || !it->hasPermission(WEB_REQUEST_PERMISSION)) {
+    return ipc_gen::Result<ipc_gen::BrowserLuckyResult>::fail(OUTDATED_EXTENSION_ERROR);
+  }
+  return it->peer->resolveLucky(url);
+}
+
 BrowserExtensionService::Future<void>
 BrowserExtensionService::requestPermission(const std::string &browserId, std::string_view permission) {
   auto it = findById(browserId);

@@ -72,8 +72,7 @@ public:
 
   void setScope(std::string browserId, QString browserName, std::optional<int> windowId);
   void setSpecificTargetTab(std::optional<BrowserExtensionService::BrowserTab> tab);
-  void setQueryAndSuggestions(const QString &query, const std::vector<WebSuggestion> &suggestions,
-                              bool useDuckDuckGoLucky);
+  void setQueryAndSuggestions(const QString &query, const std::vector<WebSuggestion> &suggestions);
   void clear();
 
   QString sectionName() const override;

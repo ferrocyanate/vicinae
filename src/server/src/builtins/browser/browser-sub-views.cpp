@@ -3,6 +3,7 @@
 #include "builtins/browser/browser-permission-guard.hpp"
 #include "builtins/browser/browser-prompt-form-view-host.hpp"
 #include "builtins/browser/browser-shortcuts-registry.hpp"
+#include "builtins/browser/lucky-resolver.hpp"
 #include "common/context.hpp"
 #include "navigation-controller.hpp"
 #include "service-registry.hpp"
@@ -185,7 +186,17 @@ void BrowserTabSearchViewHost::initialize() {
           });
 }
 
-void BrowserTabSearchViewHost::loadInitialData() { refreshResults({}); }
+void BrowserTabSearchViewHost::loadInitialData() {
+  prewarmGoogleLucky(context()->services->browserExtension());
+  refreshResults({});
+}
+
+void BrowserTabSearchViewHost::onDeactivate() { cancelGoogleLuckyPrefetch(); }
+
+void BrowserTabSearchViewHost::beforePop() {
+  ListViewHost::beforePop();
+  cancelGoogleLuckyPrefetch();
+}
 
 bool BrowserTabSearchViewHost::isLuckyOnboarding() const {
   return !m_currentQuery.isEmpty() && m_currentQuery.trimmed().isEmpty();
@@ -199,6 +210,7 @@ void BrowserTabSearchViewHost::textChanged(const QString &text) {
     emit emptyStateChanged();
   }
 
+  updateGoogleLuckyQueryPrefetch(context()->services->browserExtension(), m_tab.browserId, text);
   refreshResults({});
   m_suggestClient.requestSuggestions(text);
 }
@@ -213,9 +225,7 @@ bool BrowserTabSearchViewHost::inputFilter(QKeyEvent *event) {
 }
 
 void BrowserTabSearchViewHost::refreshResults(const std::vector<WebSuggestion> &suggestions) {
-  const auto &prefs = context()->services->browserExtension()->preferences();
-  const bool useDdg = prefs.luckyProvider == LuckySearchProvider::DuckDuckGo;
-  m_webSection.setQueryAndSuggestions(m_currentQuery, suggestions, useDdg);
+  m_webSection.setQueryAndSuggestions(m_currentQuery, suggestions);
 }
 
 QString BrowserTabSearchViewHost::emptyTitle() const {
@@ -225,10 +235,7 @@ QString BrowserTabSearchViewHost::emptyTitle() const {
 
 QString BrowserTabSearchViewHost::emptyDescription() const {
   if (m_isLuckyOnboarding) {
-    const auto &prefs = context()->services->browserExtension()->preferences();
-    const QString eng =
-        prefs.luckyProvider == LuckySearchProvider::DuckDuckGo ? tr("DuckDuckGo") : tr("Google");
-    return tr("Type to navigate this tab straight to the top %1 result.").arg(eng);
+    return tr("Type to navigate this tab straight to the top Google result.");
   }
   return tr("Type a query or URL to navigate \"%1\". Leading space triggers Lucky Search.")
       .arg(QString::fromStdString(m_tab.effectiveTitle()));

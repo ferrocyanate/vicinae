@@ -503,6 +503,12 @@ int main(int ac, char **av) {
                      std::move(respond));
       });
 
+  client.ipc().onBrowserResolveLucky(
+      [&](const std::string &url, ipc::Responder<ipc::BrowserLuckyResult> respond) {
+        port.request("browser/resolve-lucky", ipc::Ipc_browserResolveLucky_Params{.url = url},
+                     std::move(respond));
+      });
+
   client.ipc().onBrowserRequestPermission([&](const std::string &permission, ipc::Responder<void> respond) {
     port.request("browser/request-permission",
                  ipc::Ipc_browserRequestPermission_Params{.permission = permission}, std::move(respond));
