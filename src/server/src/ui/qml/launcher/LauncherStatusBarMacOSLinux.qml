@@ -23,10 +23,11 @@ Item {
     readonly property int menuRadius: Config.ui.statusBarPillRadius >= 0 ? Config.ui.statusBarPillRadius : Math.round(menuSize / 2)
     readonly property int backdropPad: Config.ui.statusBarBackdropPad
     readonly property int downsample: Config.ui.statusBarBlurDownsample
+    readonly property int morphMs: Config.ui.statusBarMorphDurationMs
 
     readonly property int borderInnerW: Config.ui.pillInnerWidth
     readonly property int borderOuterW: Config.ui.pillOuterWidth
-    readonly property int glowInset: borderInnerW + borderOuterW + Config.ui.toastGlowInset
+    readonly property int innerPad: borderInnerW + borderOuterW
     readonly property color borderInnerColor: Config.withAlpha(
         Config.ui.hasPillInnerColor ? Config.ui.pillInnerColor : Theme.mainWindowBorder,
         Config.ui.pillInnerAlpha >= 0 ? Config.ui.pillInnerAlpha : Theme.mainWindowBorder.a * Config.windowOpacity)
@@ -42,10 +43,23 @@ Item {
     readonly property color keycapBorder: Config.withAlpha(
         Theme.foreground, Config.ui.keycapBorderAlpha >= 0 ? Config.ui.keycapBorderAlpha : (Theme.isDark ? 0.24 : 0.18))
 
+    readonly property bool hasNavStatus: Launcher.navigationTitle !== "" || (!Launcher.atRoot && Launcher.navigationIcon.valid)
+    // When clock/nav title is shown alongside the root menu button, render them as separate pills when not toasted.
+    readonly property bool splitMenuAndNav: Launcher.atRoot && hasNavStatus
+    readonly property bool showSeparateMenu: splitMenuAndNav
+
     readonly property alias popupAnchor: popupAnchorItem
     implicitHeight: Config.ui.statusBarHeight + root.inset
 
-    readonly property bool _blurActive: root.visible && (root.Window.window?.visible ?? false) && Config.blurEnabled && Config.ui.statusBarBlurEnabled && !Launcher.compacted && root.backdrop !== null && root.backdrop.width > 0 && root.backdrop.height > 0
+    readonly property bool _blurEnabled: Config.blurEnabled && Config.ui.statusBarBlurEnabled && root.backdrop !== null
+    readonly property bool _blurActive: root._blurEnabled && root.visible && (root.Window.window?.visible ?? false) && !Launcher.compacted && root.backdrop.width > 0 && root.backdrop.height > 0
+
+    // Clamped backdrop region inside root.backdrop so downsampled blur never samples out-of-bounds void.
+    readonly property real _capW: root.backdrop ? Math.max(1, root.backdrop.width) : Math.max(1, root.width - 2 * root.inset)
+    readonly property real _capY: root.backdrop ? Math.max(0, root.backdrop.height - (root.height - root.inset) - root.backdropPad) : 0
+    readonly property real _capH: root.backdrop ? Math.max(1, root.backdrop.height - _capY) : Math.max(1, root.height + root.backdropPad)
+    readonly property real _blurX: root.inset
+    readonly property real _blurY: (root.height - root.inset) - root._capH
 
     Item {
         id: popupAnchorItem
@@ -55,33 +69,75 @@ Item {
         height: root.pillHeight
     }
 
-    // Shared 1-FBO bottom backdrop capture matching inline LauncherStatusBar memory footprint.
+    // Shared 1-FBO bottom backdrop capture matching standard LauncherStatusBar technique.
     ShaderEffectSource {
         id: statusBarBackdrop
         visible: false
         sourceItem: root._blurActive ? root.backdrop : null
-        sourceRect: Qt.rect(
-            -root.inset,
-            Math.max(0, (root.backdrop?.height ?? 0) - (root.height - root.inset) - root.backdropPad),
-            Math.max(1, root.width),
-            Math.max(1, root.height + root.backdropPad))
+        sourceRect: Qt.rect(0, root._capY, root._capW, root._capH)
         textureSize: Qt.size(
-            Math.max(1, Math.round(root.width / root.downsample)),
-            Math.max(1, Math.round((root.height + root.backdropPad) / root.downsample)))
+            Math.max(1, Math.round(root._capW / root.downsample)),
+            Math.max(1, Math.round(root._capH / root.downsample)))
     }
 
+    // Declared ahead of blurArea with layer.enabled always true so Qt6's mask texture provider is valid on first frame.
+    // Inset mask rectangles inside outer border width so blur stays strictly within crisp pill borders.
+    Item {
+        id: statusBarBlurMask
+        x: blurArea.x
+        y: blurArea.y
+        width: blurArea.width
+        height: blurArea.height
+        visible: false
+        layer.enabled: true
+
+        Rectangle {
+            visible: menuPill.visible && menuPill.opacity > 0.01 && menuPill.width > 2 * root.borderOuterW && menuPill.height > 2 * root.borderOuterW
+            x: menuPill.x - blurArea.x + root.borderOuterW
+            y: menuPill.y - blurArea.y + root.borderOuterW
+            width: Math.max(0, menuPill.width - 2 * root.borderOuterW)
+            height: Math.max(0, menuPill.height - 2 * root.borderOuterW)
+            radius: Math.max(0, root.menuRadius - root.borderOuterW)
+            color: "white"
+            opacity: menuPill.opacity
+        }
+
+        Rectangle {
+            visible: statusPill.visible && statusPill.width > 2 * root.borderOuterW && statusPill.height > 2 * root.borderOuterW
+            x: statusPill.x - blurArea.x + root.borderOuterW
+            y: statusPill.y - blurArea.y + root.borderOuterW
+            width: Math.max(0, statusPill.width - 2 * root.borderOuterW)
+            height: Math.max(0, statusPill.height - 2 * root.borderOuterW)
+            radius: Math.max(0, statusPill.currentRadius - root.borderOuterW)
+            color: "white"
+        }
+
+        Rectangle {
+            visible: actionPill.visible && actionPill.width > 2 * root.borderOuterW && actionPill.height > 2 * root.borderOuterW
+            x: actionPill.x - blurArea.x + root.borderOuterW
+            y: actionPill.y - blurArea.y + root.borderOuterW
+            width: Math.max(0, actionPill.width - 2 * root.borderOuterW)
+            height: Math.max(0, actionPill.height - 2 * root.borderOuterW)
+            radius: Math.max(0, root.pillRadius - root.borderOuterW)
+            color: "white"
+        }
+    }
+
+    // 2-pass blur matching standard LauncherStatusBar strength, cleanly masked inside pill outer borders.
     MultiEffect {
-        visible: root._blurActive
-        y: -root.backdropPad
-        width: root.width
-        height: root.height + root.backdropPad
+        id: blurArea
+        visible: root._blurEnabled
+        x: root._blurX
+        y: root._blurY
+        width: root._capW
+        height: root._capH
         source: statusBarBackdrop
         autoPaddingEnabled: false
         blurEnabled: true
         blur: 1.0
         blurMax: 64
 
-        layer.enabled: root._blurActive
+        layer.enabled: true
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             blurEnabled: true
@@ -92,92 +148,24 @@ Item {
         }
     }
 
-    // Anchor rectangles define pill positions/sizes (shared by both blur mask and foreground pills).
+    // 1. Optional Separate Menu Pill (only when Root clock/navTitle is also shown alongside menu)
     Item {
-        id: menuAnchor
+        id: menuPill
+        readonly property bool shown: root.showSeparateMenu && !Launcher.toastActive
+        visible: opacity > 0.01
+        opacity: shown ? 1 : 0
         x: root.hInset
         y: root.height - root.inset - root.bInset - root.menuSize
         width: root.menuSize
         height: root.menuSize
-        visible: Launcher.atRoot && !Launcher.toastActive
-    }
 
-    Item {
-        id: statusAnchor
-        x: menuAnchor.visible ? menuAnchor.x + menuAnchor.width + root.pillGap : root.hInset
-        y: root.height - root.inset - root.bInset - root.pillHeight
-        readonly property real availableWidth: Math.max(0, (actionAnchor.visible ? actionAnchor.x - root.pillGap : root.width - root.hInset) - x)
-        readonly property real desiredWidth: (Launcher.toastActive ? toast.naturalWidth : navStatus.naturalWidth) + 2 * root.pillPadX
-        width: Math.min(Math.ceil(desiredWidth), Math.floor(availableWidth))
-        height: root.pillHeight
-        visible: Launcher.toastActive || Launcher.navigationTitle !== "" || (!Launcher.atRoot && Launcher.navigationIcon.valid)
-
-        Behavior on width {
-            enabled: Config.ui.statusBarMorphDurationMs > 0
+        Behavior on opacity {
+            enabled: root.morphMs > 0
             NumberAnimation {
-                duration: Config.ui.statusBarMorphDurationMs
+                duration: root.morphMs
                 easing.type: Easing.OutCubic
             }
         }
-    }
-
-    Item {
-        id: actionAnchor
-        readonly property real maxActionWidth: root.width * 0.65
-        width: Math.min(Math.ceil(actionRow.implicitWidth + 8), Math.floor(maxActionWidth))
-        height: root.pillHeight
-        x: root.width - root.hInset - width
-        y: root.height - root.inset - root.bInset - root.pillHeight
-        visible: Launcher.actionPanel.primaryActionTitle !== "" || Launcher.actionPanel.hasMultipleActions
-    }
-
-    // Shared mask matching the 3 live pill positions (including morphing status width).
-    Item {
-        id: statusBarBlurMask
-        width: root.width
-        height: root.height + root.backdropPad
-        visible: false
-        layer.enabled: root._blurActive
-
-        Rectangle {
-            visible: menuAnchor.visible
-            x: menuAnchor.x
-            y: root.backdropPad + menuAnchor.y
-            width: menuAnchor.width
-            height: menuAnchor.height
-            radius: root.menuRadius
-            color: "white"
-        }
-
-        Rectangle {
-            visible: statusAnchor.visible
-            x: statusAnchor.x
-            y: root.backdropPad + statusAnchor.y
-            width: statusAnchor.width
-            height: statusAnchor.height
-            radius: root.pillRadius
-            color: "white"
-        }
-
-        Rectangle {
-            visible: actionAnchor.visible
-            x: actionAnchor.x
-            y: root.backdropPad + actionAnchor.y
-            width: actionAnchor.width
-            height: actionAnchor.height
-            radius: root.pillRadius
-            color: "white"
-        }
-    }
-
-    // 1. Left Menu Pill
-    Item {
-        id: menuPill
-        visible: menuAnchor.visible
-        x: menuAnchor.x
-        y: menuAnchor.y
-        width: menuAnchor.width
-        height: menuAnchor.height
 
         Rectangle {
             anchors.fill: parent
@@ -187,8 +175,9 @@ Item {
         }
 
         AbstractButton {
-            id: menuButton
+            id: separateMenuButton
             anchors.fill: parent
+            enabled: menuPill.shown
             Accessible.name: qsTr("Vicinae menu")
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
@@ -196,9 +185,9 @@ Item {
 
             background: Rectangle {
                 anchors.fill: parent
-                anchors.margins: root.borderInnerW + root.borderOuterW
-                radius: Math.max(0, root.menuRadius - root.borderInnerW - root.borderOuterW)
-                color: Config.withAlpha(Theme.foreground, menuButton.down || Launcher.footerPanel.open ? 0.13 : menuButton.hovered ? 0.08 : 0)
+                anchors.margins: root.innerPad
+                radius: Math.max(0, root.menuRadius - root.innerPad)
+                color: Config.withAlpha(Theme.foreground, separateMenuButton.down || Launcher.footerPanel.open ? 0.13 : separateMenuButton.hovered ? 0.08 : 0)
             }
 
             contentItem: Item {
@@ -225,126 +214,203 @@ Item {
         }
     }
 
-    // 2. Center Morphing Status / Toast Pill
+    // 2. Unified Left/Center Morphing Pill:
+    //    - Root (no clock): seamlessly morphs Menu circle <-> Toast capsule both forward & back
+    //    - Root (with clock) / Subpages: smoothly morphs NavStatus <-> Toast capsule both forward & back
     Item {
         id: statusPill
-        visible: statusAnchor.visible
-        x: statusAnchor.x
-        y: statusAnchor.y
-        width: statusAnchor.width
-        height: statusAnchor.height
+        readonly property bool asMenuCircle: Launcher.atRoot && !root.hasNavStatus && !Launcher.toastActive
+        readonly property real targetX: (root.showSeparateMenu && !Launcher.toastActive) ? (root.hInset + root.menuSize + root.pillGap) : root.hInset
+        readonly property real availableWidth: Math.max(0, (actionPill.visible ? actionPill.x - root.pillGap : root.width - root.hInset) - targetX)
+        readonly property real contentNaturalWidth: Launcher.toastActive ? toast.naturalWidth : navStatus.naturalWidth
+        readonly property real targetWidth: asMenuCircle ? root.menuSize : Math.min(Math.ceil(contentNaturalWidth + 2 * root.pillPadX), Math.floor(availableWidth))
+        readonly property real targetHeight: asMenuCircle ? root.menuSize : root.pillHeight
+        readonly property real targetRadius: asMenuCircle ? root.menuRadius : root.pillRadius
+        readonly property real currentRadius: targetRadius
+
+        visible: Launcher.atRoot || root.hasNavStatus || Launcher.toastActive || toastSlot.visible
+        x: targetX
+        y: root.height - root.inset - root.bInset - height
+        width: Math.max(root.menuSize, targetWidth)
+        height: targetHeight
+
+        Behavior on x {
+            enabled: root.morphMs > 0
+            NumberAnimation {
+                duration: root.morphMs
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Behavior on width {
+            enabled: root.morphMs > 0
+            NumberAnimation {
+                duration: root.morphMs
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Behavior on height {
+            enabled: root.morphMs > 0
+            NumberAnimation {
+                duration: root.morphMs
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Behavior on currentRadius {
+            enabled: root.morphMs > 0
+            NumberAnimation {
+                duration: root.morphMs
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
             anchors.margins: root.borderOuterW
-            radius: Math.max(0, root.pillRadius - root.borderOuterW)
+            radius: Math.max(0, statusPill.currentRadius - root.borderOuterW)
             color: root.pillTint
         }
 
-        // Inward-fading toast bloom strictly padded inside borders so crisp dual borders stay 100% intact.
-        Rectangle {
-            id: toastBloom
-            z: 1
+        // Clipped interior so toast glow and cross-fading text never protrude outside pill corners during shrink.
+        Item {
+            id: statusPillInterior
             anchors.fill: parent
-            anchors.margins: root.glowInset
-            radius: Math.max(0, root.pillRadius - root.glowInset)
-            opacity: Launcher.toastActive ? 1 : 0
-            visible: opacity > 0
+            anchors.margins: root.innerPad
+            clip: true
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 180
-                    easing.type: Easing.OutCubic
+            // Soft full-interior horizontal fade toast bloom kept cleanly behind the crisp dual borders.
+            Rectangle {
+                id: toastBloom
+                anchors.fill: parent
+                radius: Math.max(0, statusPill.currentRadius - root.innerPad)
+                opacity: Launcher.toastActive ? 1 : 0
+                visible: opacity > 0.01
+
+                Behavior on opacity {
+                    enabled: root.morphMs > 0
+                    NumberAnimation {
+                        duration: Math.max(100, root.morphMs)
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+
+                    GradientStop {
+                        position: 0.0
+                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.72)
+                    }
+                    GradientStop {
+                        position: 0.14
+                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha)
+                    }
+                    GradientStop {
+                        position: Math.min(0.45, Config.ui.toastGlowFadeStop * 0.55)
+                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.32)
+                    }
+                    GradientStop {
+                        position: Config.ui.toastGlowFadeStop
+                        color: Config.withAlpha(toast.stateColor, 0)
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: "transparent"
+                    }
                 }
             }
 
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
+            // Inline menu button state (at Root without clock when idle)
+            AbstractButton {
+                id: inlineMenuButton
+                anchors.fill: parent
+                enabled: statusPill.asMenuCircle
+                visible: opacity > 0.01
+                opacity: statusPill.asMenuCircle ? 1 : 0
+                Accessible.name: qsTr("Vicinae menu")
+                focusPolicy: Qt.NoFocus
+                hoverEnabled: true
+                onClicked: Launcher.openFooterMenu()
 
-                GradientStop {
-                    position: 0.0
-                    color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.45)
+                Behavior on opacity {
+                    enabled: root.morphMs > 0
+                    NumberAnimation {
+                        duration: Math.max(80, Math.round(root.morphMs * 0.75))
+                        easing.type: Easing.OutCubic
+                    }
                 }
-                GradientStop {
-                    position: 0.10
-                    color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha)
-                }
-                GradientStop {
-                    position: Math.min(0.45, Config.ui.toastGlowFadeStop * 0.55)
-                    color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.35)
-                }
-                GradientStop {
-                    position: Config.ui.toastGlowFadeStop
-                    color: Config.withAlpha(toast.stateColor, 0)
-                }
-                GradientStop {
-                    position: 1.0
-                    color: "transparent"
-                }
-            }
-        }
 
-        // Subtle inner top haze kiss fading toward edges (kept strictly inside borders).
-        Rectangle {
-            z: 2
-            anchors.top: parent.top
-            anchors.topMargin: root.borderOuterW + root.borderInnerW
-            anchors.left: parent.left
-            anchors.leftMargin: Math.max(root.glowInset, Math.round(root.pillRadius * 0.45))
-            width: Math.max(0, Math.round(parent.width * 0.48))
-            height: 1
-            opacity: Launcher.toastActive ? 0.55 : 0
-            visible: opacity > 0 && width > 8
+                background: Rectangle {
+                    radius: Math.max(0, statusPill.currentRadius - root.innerPad)
+                    color: Config.withAlpha(Theme.foreground, inlineMenuButton.down || Launcher.footerPanel.open ? 0.13 : inlineMenuButton.hovered ? 0.08 : 0)
+                }
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 180
-                    easing.type: Easing.OutCubic
+                contentItem: Item {
+                    ViciImage {
+                        anchors.centerIn: parent
+                        width: Config.ui.statusBarMenuIconSize
+                        height: Config.ui.statusBarMenuIconSize
+                        sourceSize: Qt.size(width, height)
+                        source: Img.icon(BuiltinIcon.Vicinae).withFillColor(Theme.textMuted)
+                    }
                 }
             }
 
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
+            // Navigation title slot (Subpages or Root clock)
+            Item {
+                id: navSlot
+                anchors.fill: parent
+                anchors.leftMargin: Math.max(0, root.pillPadX - root.innerPad)
+                anchors.rightMargin: Math.max(0, root.pillPadX - root.innerPad)
+                opacity: (!Launcher.toastActive && root.hasNavStatus) ? 1 : 0
+                visible: opacity > 0.01
 
-                GradientStop {
-                    position: 0.0
-                    color: "transparent"
+                Behavior on opacity {
+                    enabled: root.morphMs > 0
+                    NumberAnimation {
+                        duration: Math.max(80, Math.round(root.morphMs * 0.75))
+                        easing.type: Easing.OutCubic
+                    }
                 }
-                GradientStop {
-                    position: 0.22
-                    color: Config.withAlpha(toast.stateColor, 0.55)
-                }
-                GradientStop {
-                    position: 1.0
-                    color: "transparent"
+
+                FooterNavStatus {
+                    id: navStatus
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    availableWidth: Math.max(0, width)
+                    clickable: false
+                    textColor: Theme.textMuted
                 }
             }
-        }
 
-        FooterNavStatus {
-            id: navStatus
-            z: 3
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: root.pillPadX
-            anchors.rightMargin: root.pillPadX
-            anchors.verticalCenter: parent.verticalCenter
-            availableWidth: Math.max(0, statusAnchor.width - 2 * root.pillPadX)
-            clickable: false
-            textColor: Theme.textMuted
-            visible: !Launcher.toastActive
-        }
+            // Toast notification slot (cross-fades smoothly forward and back)
+            Item {
+                id: toastSlot
+                anchors.fill: parent
+                anchors.leftMargin: Math.max(0, root.pillPadX - root.innerPad)
+                anchors.rightMargin: Math.max(0, root.pillPadX - root.innerPad)
+                opacity: Launcher.toastActive ? 1 : 0
+                visible: opacity > 0.01
 
-        FooterToast {
-            id: toast
-            z: 3
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: root.pillPadX
-            anchors.rightMargin: root.pillPadX
-            anchors.verticalCenter: parent.verticalCenter
-            constrained: true
-            visible: Launcher.toastActive
+                Behavior on opacity {
+                    enabled: root.morphMs > 0
+                    NumberAnimation {
+                        duration: Math.max(80, Math.round(root.morphMs * 0.75))
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                FooterToast {
+                    id: toast
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    constrained: true
+                }
+            }
         }
 
         SourceBlendRect {
@@ -352,7 +418,7 @@ Item {
             anchors.fill: parent
             overlay: true
             color: "transparent"
-            radius: root.pillRadius
+            radius: statusPill.currentRadius
             borderWidth: root.borderInnerW
             borderColor: root.borderInnerColor
             outerBorderWidth: root.borderOuterW
@@ -363,11 +429,12 @@ Item {
     // 3. Right Primary + Actions Pill
     Item {
         id: actionPill
-        visible: actionAnchor.visible
-        x: actionAnchor.x
-        y: actionAnchor.y
-        width: actionAnchor.width
-        height: actionAnchor.height
+        readonly property real maxActionWidth: root.width * 0.65
+        width: Math.min(Math.ceil(actionRow.implicitWidth + 8), Math.floor(maxActionWidth))
+        height: root.pillHeight
+        x: root.width - root.hInset - width
+        y: root.height - root.inset - root.bInset - root.pillHeight
+        visible: Launcher.actionPanel.primaryActionTitle !== "" || Launcher.actionPanel.hasMultipleActions
 
         Rectangle {
             anchors.fill: parent

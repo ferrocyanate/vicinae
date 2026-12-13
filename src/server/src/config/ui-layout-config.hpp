@@ -302,7 +302,7 @@ struct StatusBarLayoutConfig {
   int pillRadius = -1;
   int horizontalInset = 10;
   int bottomInset = 8;
-  int contentBottomInset = 14;
+  int contentBottomInset = 24;
   int pillGap = 8;
   int pillPaddingX = 12;
   int pillButtonHeight = 26;

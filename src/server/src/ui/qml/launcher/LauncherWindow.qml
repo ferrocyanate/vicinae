@@ -64,7 +64,7 @@ LauncherWindowBase {
     headerHeight: pageHeader?.implicitHeight ?? root.appearance.searchBarHeight
     statusBarOverlap: floatingStatusBar.visible && root.appearance.floatingStatusBar ? floatingStatusBar.height - root.appearance.contentInset : 0
     statusBarTop: shadowPadding + floatingStatusBar.y
-    popupBackdrop: contentArea
+    popupBackdrop: commandStack
     signal aboutToShow
     signal shown
 

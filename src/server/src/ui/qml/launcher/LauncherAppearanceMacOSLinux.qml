@@ -25,6 +25,8 @@ LauncherAppearance {
     hoveredText: Config.ui.hasHoverTextColor ? Config.ui.hoverTextColor : (Config.blurEnabled ? Theme.foreground : Theme.listItemHoverFg)
     hoveredSecondaryText: Config.ui.hasHoverSubtitleColor ? Config.ui.hoverSubtitleColor : (Config.blurEnabled ? Theme.textMuted : Theme.listItemSecondaryHoverFg)
 
+    delegateBackdrop: "transparent"
+
     selectionFill: Config.withAlpha(
         Config.ui.hasSelectionColor ? Config.ui.selectionColor : (Config.blurEnabled ? Theme.foreground : Theme.listItemSelectionBg),
         Config.ui.selectionOpacity >= 0 ? Config.ui.selectionOpacity : (Config.blurEnabled ? (Theme.isDark ? 0.13 : 0.10) : Config.surfaceOpacity))

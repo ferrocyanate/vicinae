@@ -26,8 +26,13 @@ ScrollViewport {
         _positioned = true;
         list.positionViewAtIndex(index, mode);
         list.forceLayout();
-        const first = list.itemAtIndex(index);
-        const last = list.itemAtIndex(endIndex) ?? first;
+        let first = list.itemAtIndex(index);
+        let last = list.itemAtIndex(endIndex) ?? first;
+        if (first && last)
+            revealRect(first.y, last.y + last.height);
+        list.forceLayout();
+        first = list.itemAtIndex(index);
+        last = list.itemAtIndex(endIndex) ?? first;
         if (first && last)
             revealRect(first.y, last.y + last.height);
     }
