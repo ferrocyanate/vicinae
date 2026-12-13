@@ -24,8 +24,9 @@ signals:
   void detailChanged();
 
 public:
+  explicit BrowserHistoryViewHost(std::string browserFilter = {});
   QUrl qmlComponentUrl() const override;
-  QString initialNavigationTitle() const override { return tr("History"); }
+  QString initialNavigationTitle() const override;
   ImageURL initialNavigationIcon() const override {
     return ImageURL(BuiltinIcon::Clock).setBackgroundTint(SemanticColor::Red);
   }
@@ -33,6 +34,7 @@ public:
   void initialize() override;
   void loadInitialData() override;
   void textChanged(const QString &text) override;
+  bool inputFilter(QKeyEvent *event) override;
   void beforePop() override;
 
   QString emptyTitle() const;
@@ -50,10 +52,13 @@ private:
   static constexpr std::chrono::milliseconds SEARCH_THROTTLE{100};
 
   void handleBrowsersChanged();
+  void cycleBrowser();
+  void updateHeaderAndTitle();
   void search();
   void reload();
   void toggleDetail();
 
+  std::string m_browserFilter;
   BrowserHistorySection m_todaySection{tr("Today ({count})")};
   BrowserHistorySection m_yesterdaySection{tr("Yesterday ({count})")};
   BrowserHistorySection m_weekSection{tr("This Week ({count})")};

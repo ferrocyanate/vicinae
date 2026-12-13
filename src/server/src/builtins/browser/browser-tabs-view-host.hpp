@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class BrowserTabsViewHost : public ListViewHost {
@@ -92,12 +93,13 @@ private:
   bool m_hasActiveUnpausedMedia = false;
 
   SearchMode m_searchMode = SearchMode::WebSearch;
+  static constexpr int ALL_WINDOWS_SENTINEL = -1;
   bool m_collapseGroups = false;
   bool m_explicitExpandGroups = false;
-  bool m_windowExplicitlyChosen = false;
   std::string m_selectedBrowserId;
   std::optional<std::string> m_selectedWindowBrowserId;
   std::optional<int> m_selectedWindowId;
+  std::unordered_map<std::string, int> m_windowFilters;
   QString m_currentScopeId;
   QString m_currentQuery;
   bool m_isLuckyOnboarding = false;

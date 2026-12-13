@@ -6,6 +6,7 @@ SearchableDropdown {
     id: root
     compact: true
     minimumWidth: 140
+    popupMinimumWidth: 260
     visible: Boolean(root._host && root._host.showScopeAccessory)
 
     readonly property var _host: Launcher.commandViewHost

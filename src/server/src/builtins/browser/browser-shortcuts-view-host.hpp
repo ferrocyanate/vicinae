@@ -126,6 +126,8 @@ class BrowserShortcutsViewHost : public ListViewHost {
   Q_PROPERTY(CompletionModel *scopeFilterModel READ scopeFilterModel CONSTANT)
   Q_PROPERTY(QString currentScopeId READ currentScopeId NOTIFY scopeChanged)
   Q_PROPERTY(bool showScopeAccessory READ showScopeAccessory CONSTANT)
+  Q_PROPERTY(QString emptyTitle READ emptyTitle NOTIFY scopeChanged)
+  Q_PROPERTY(QString emptyDescription READ emptyDescription NOTIFY scopeChanged)
 
 signals:
   void scopeChanged();
@@ -150,6 +152,8 @@ public:
   CompletionModel *scopeFilterModel() { return &m_scopeFilterModel; }
   QString currentScopeId() const { return m_currentScopeId; }
   bool showScopeAccessory() const { return true; }
+  QString emptyTitle() const;
+  QString emptyDescription() const;
 
   Q_INVOKABLE void setScopeFilter(const QString &id);
   Q_INVOKABLE QVariantList shortcutDisplayTokens(int key, int modifiers) const;

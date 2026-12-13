@@ -28,7 +28,7 @@ QString permissionEmptyDescription(BrowserExtensionService::PermissionAccess acc
 ImageUrl permissionEmptyIcon(BrowserExtensionService::PermissionAccess access, const PermissionStrings &cfg);
 std::unique_ptr<ActionPanelState>
 buildPermissionEmptyActions(ApplicationContext *ctx, BrowserExtensionService::PermissionAccess access,
-                            std::string_view permission);
+                            std::string_view permission, std::string_view browserId = {});
 
 SemanticColor tabGroupSemanticColor(std::string_view colorName);
 QVariantList tabGroupColorItems();

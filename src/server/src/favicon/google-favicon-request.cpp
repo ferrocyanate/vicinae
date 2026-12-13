@@ -16,6 +16,10 @@ void GoogleFaviconRequester::loadingFailed() {
 }
 
 void GoogleFaviconRequester::imageLoaded(const QByteArray &data) {
+  if (data.isEmpty()) {
+    loadingFailed();
+    return;
+  }
   _currentReply->deleteLater();
   _currentReply = nullptr;
   emit finished(data);

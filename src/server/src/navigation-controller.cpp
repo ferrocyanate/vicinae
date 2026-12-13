@@ -493,7 +493,8 @@ void NavigationController::setStatusBarVisibility(bool value, const BaseView *ca
 
 void NavigationController::executeAction(AbstractAction *action) {
   auto state = topState();
-  if (!state) return;
+  if (!state || !action || m_pendingAction == action) return;
+  m_pendingAction = action;
 
   std::shared_ptr<AbstractAction> guard;
   if (auto *root = state->sender->actionPanelRoot()) { guard = root->retainAction(action); }
@@ -509,6 +510,7 @@ void NavigationController::executeAction(AbstractAction *action) {
 }
 
 void NavigationController::executeActionNow(AbstractAction *action) {
+  if (m_pendingAction == action) m_pendingAction = nullptr;
   auto state = topState();
   if (!state) return;
 

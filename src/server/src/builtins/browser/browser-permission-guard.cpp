@@ -58,7 +58,8 @@ ImageUrl permissionEmptyIcon(Access access, const PermissionStrings &cfg) {
 }
 
 std::unique_ptr<ActionPanelState> buildPermissionEmptyActions(ApplicationContext *ctx, Access access,
-                                                              std::string_view permission) {
+                                                              std::string_view permission,
+                                                              std::string_view browserId) {
   if (!ctx || access == Access::Granted) return nullptr;
 
   auto panel = std::make_unique<ListActionPanelState>();
@@ -70,6 +71,7 @@ std::unique_ptr<ActionPanelState> buildPermissionEmptyActions(ApplicationContext
     const std::string permStr{permission};
 
     for (const auto &browser : browsers) {
+      if (!browserId.empty() && browser.id != browserId) continue;
       if (!browser.canRequestPermission(permission) || browser.hasPermission(permission)) continue;
 
       auto allow = new StaticAction(

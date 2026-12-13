@@ -1,4 +1,5 @@
 #include "builtins/browser/browser-media-view-host.hpp"
+#include "builtins/browser/browser-hub-actions.hpp"
 #include "builtins/browser/browser-shortcuts-registry.hpp"
 #include "navigation-controller.hpp"
 #include "service-registry.hpp"
@@ -14,13 +15,21 @@
 
 using namespace vicinae::browser;
 
+BrowserMediaViewHost::BrowserMediaViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
+QString BrowserMediaViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("Media Controls"), context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
+
 void BrowserMediaViewHost::onMount() {
   m_emptyTitle = tr("No active browser media");
   m_emptyDescription = tr(
       "Open a tab with HTML5 audio or video playback and grant \"<all_urls>\" in the extension if prompted.");
   m_emptyIcon = ImageUrl(ImageURL(BuiltinIcon::Music).setFill(SemanticColor::Orange));
 
-  setSearchPlaceholderText(tr("Filter media tabs (` play/pause, ←/→ seek ±10s, +/- speed)..."));
+  updateHeaderAndTitle();
 
   // Local display tick only while Media Controller is open & visible (zero browser polling!)
   m_progressTickTimer.setInterval(1000);
@@ -37,18 +46,54 @@ void BrowserMediaViewHost::onMount() {
   reload();
 }
 
+void BrowserMediaViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() { reload(); });
+}
+
+void BrowserMediaViewHost::updateHeaderAndTitle() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  setNavigationTitle(
+      vicinae::browser_ui::scopedViewTitle(tr("Media Controls"), service, m_browserFilter));
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      setSearchPlaceholderText(
+          tr("Filter %1 media tabs (` play/pause, ←/→ seek ±10s, +/- speed)...")
+              .arg(QString::fromStdString(b->name)));
+      return;
+    }
+  }
+  setSearchPlaceholderText(tr("Filter media tabs (` play/pause, ←/→ seek ±10s, +/- speed)..."));
+}
+
 void BrowserMediaViewHost::reload() {
   const auto *service = context()->services->browserExtension();
-  setLoading(service->isFetchingMediaSessions());
-  auto items = service->mediaSessions();
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !service->browsers().empty()) {
+    m_browserFilter.clear();
+  }
+  updateHeaderAndTitle();
+  setLoading(service->isFetchingMediaSessions(m_browserFilter));
+  auto items = service->mediaSessions(m_browserFilter);
   if (m_currentMedia) {
     auto it = std::ranges::find_if(items, [&](const BrowserMediaItem &m) {
       return m.browserId == m_currentMedia->browserId && m.tabId == m_currentMedia->tabId;
     });
-    if (it != items.end()) m_currentMedia = *it;
+    m_currentMedia = (it != items.end()) ? std::optional(*it) : std::nullopt;
   }
+  const bool empty = items.empty();
   setItems(std::move(items));
   refreshDetail();
+  if (empty) setActions(emptyActionPanel());
+}
+
+std::unique_ptr<ActionPanelState> BrowserMediaViewHost::emptyActionPanel() {
+  auto panel = std::make_unique<ListActionPanelState>();
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  if (service && service->browsers().size() > 1) {
+    auto *sec = panel->createSection();
+    sec->addAction(new StaticAction(tr("Cycle Connected Browser"), BuiltinIcon::SwitchWindows,
+                                    [this](ApplicationContext *) { cycleBrowser(); }));
+  }
+  return panel;
 }
 
 bool BrowserMediaViewHost::inputFilter(QKeyEvent *event) {
@@ -231,6 +276,13 @@ std::unique_ptr<ActionPanelState> BrowserMediaViewHost::buildActionPanel(const B
                          [this, item](ApplicationContext *) { dispatchMediaCommand(item, "togglePiP"); });
     reg->apply(pip, SId::MediaOverviewPip);
     sec->addAction(pip);
+  }
+
+  if (context() && context()->services->browserExtension()->browsers().size() > 1) {
+    auto *navSec = panel->createSection();
+    auto *self = const_cast<BrowserMediaViewHost *>(this);
+    navSec->addAction(new StaticAction(tr("Cycle Connected Browser"), BuiltinIcon::SwitchWindows,
+                                       [self](ApplicationContext *) { self->cycleBrowser(); }));
   }
 
   return panel;

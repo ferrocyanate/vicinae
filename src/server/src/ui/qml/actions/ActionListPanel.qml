@@ -277,7 +277,7 @@ Item {
                             if (root.controller.depth > 1)
                                 root.navigateBack();
                             event.accepted = true;
-                        } else {
+                        } else if (!event.isAutoRepeat) {
                             const hasMods = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0;
                             const isNavOrFn = event.key === Qt.Key_Left || event.key === Qt.Key_Right || (event.key >= Qt.Key_F1 && event.key <= Qt.Key_F24);
                             const isEmptySymbol = filterInput.text === "" && event.text !== "" && !/^[a-zA-Z0-9 ]$/.test(event.text);
@@ -291,8 +291,14 @@ Item {
                     Keys.onDownPressed: event => {
                         (event.modifiers & Qt.ControlModifier) ? root.moveSectionDown() : root.moveDown();
                     }
-                    Keys.onReturnPressed: root.activateCurrent()
-                    Keys.onEnterPressed: root.activateCurrent()
+                    Keys.onReturnPressed: event => {
+                        if (!event.isAutoRepeat)
+                            root.activateCurrent();
+                    }
+                    Keys.onEnterPressed: event => {
+                        if (!event.isAutoRepeat)
+                            root.activateCurrent();
+                    }
                 }
             }
         }

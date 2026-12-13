@@ -176,38 +176,49 @@ void appendHubNavigationActions(ActionPanelState *panel, const HubNavCallbacks &
 
   auto *historyAct =
       new StaticAction(QCoreApplication::translate("browser-hub", "Open Browser History"), BuiltinIcon::Clock,
-                       [](ApplicationContext *c) { c->navigation->pushView(new BrowserHistoryViewHost); });
+                       [bId = cb.activeBrowserId](ApplicationContext *c) {
+                         c->navigation->pushView(new BrowserHistoryViewHost(bId));
+                       });
   reg->apply(historyAct, SId::HubOpenHistory);
   navSec->addAction(historyAct);
 
   auto *bookmarksAct =
       new StaticAction(QCoreApplication::translate("browser-hub", "Open Bookmarks"), BuiltinIcon::Book,
-                       [](ApplicationContext *c) { c->navigation->pushView(new BrowserBookmarksViewHost); });
+                       [bId = cb.activeBrowserId](ApplicationContext *c) {
+                         c->navigation->pushView(new BrowserBookmarksViewHost(bId));
+                       });
   reg->apply(bookmarksAct, SId::HubOpenBookmarks);
   navSec->addAction(bookmarksAct);
 
   auto *downloadsAct =
       new StaticAction(QCoreApplication::translate("browser-hub", "Open Downloads"), BuiltinIcon::Download,
-                       [](ApplicationContext *c) { c->navigation->pushView(new BrowserDownloadsViewHost); });
+                       [bId = cb.activeBrowserId](ApplicationContext *c) {
+                         c->navigation->pushView(new BrowserDownloadsViewHost(bId));
+                       });
   reg->apply(downloadsAct, SId::HubOpenDownloads);
   navSec->addAction(downloadsAct);
 
-  auto *sessionsAct =
-      new StaticAction(QCoreApplication::translate("browser-hub", "Open Recently Closed & Reading List"),
-                       BuiltinIcon::RotateAntiClockwise,
-                       [](ApplicationContext *c) { c->navigation->pushView(new BrowserSessionsViewHost); });
+  auto *sessionsAct = new StaticAction(
+      QCoreApplication::translate("browser-hub", "Open Recently Closed & Reading List"),
+      BuiltinIcon::RotateAntiClockwise, [bId = cb.activeBrowserId](ApplicationContext *c) {
+        c->navigation->pushView(new BrowserSessionsViewHost(bId));
+      });
   reg->apply(sessionsAct, SId::HubOpenSessions);
   navSec->addAction(sessionsAct);
 
   auto *windowsAct = new StaticAction(
       QCoreApplication::translate("browser-hub", "Windows Overview..."), BuiltinIcon::AppWindow,
-      [](ApplicationContext *c) { c->navigation->pushView(new BrowserWindowsViewHost); });
+      [bId = cb.activeBrowserId](ApplicationContext *c) {
+        c->navigation->pushView(new BrowserWindowsViewHost(bId));
+      });
   reg->apply(windowsAct, SId::HubOpenWindowsOverview);
   navSec->addAction(windowsAct);
 
   auto *mediaAct = new StaticAction(
       QCoreApplication::translate("browser-hub", "Media Controls Overview..."), BuiltinIcon::Music,
-      [](ApplicationContext *c) { c->navigation->pushView(new BrowserMediaViewHost); });
+      [bId = cb.activeBrowserId](ApplicationContext *c) {
+        c->navigation->pushView(new BrowserMediaViewHost(bId));
+      });
   reg->apply(mediaAct, SId::HubOpenMediaOverview);
   navSec->addAction(mediaAct);
 }
@@ -241,6 +252,67 @@ bool handleSearchAndClearKeyPress(QKeyEvent *event, bool allowSlashToggle, const
   }
 
   return false;
+}
+
+QString scopedViewTitle(const QString &baseTitle, const BrowserExtensionService *service,
+                        const std::string &browserFilter) {
+  if (service && !browserFilter.empty()) {
+    if (const auto *b = service->browser(browserFilter)) {
+      return QStringLiteral("%1 (%2)").arg(baseTitle, QString::fromStdString(b->name));
+    }
+  }
+  return baseTitle;
+}
+
+std::string nextCycleBrowserId(const BrowserExtensionService *service, const std::string &currentBrowserId) {
+  if (!service) return currentBrowserId;
+  const auto browsers = service->browsers();
+  if (browsers.size() <= 1) { return browsers.empty() ? std::string{} : browsers.front().id; }
+  if (currentBrowserId.empty()) return browsers.front().id;
+  auto it = std::ranges::find_if(browsers, [&](const auto &b) { return b.id == currentBrowserId; });
+  if (it == browsers.end() || std::next(it) == browsers.end()) return {};
+  return std::next(it)->id;
+}
+
+void cycleSubViewBrowser(ApplicationContext *ctx, std::string &browserFilter,
+                         const std::function<void()> &onUpdated) {
+  if (!ctx) return;
+  auto *service = ctx->services->browserExtension();
+  if (!service || service->browsers().size() <= 1) return;
+  browserFilter = nextCycleBrowserId(service, browserFilter);
+  if (onUpdated) onUpdated();
+  QString scopeName = QCoreApplication::translate("browser-hub", "All Browsers");
+  if (!browserFilter.empty()) {
+    if (const auto *b = service->browser(browserFilter)) { scopeName = QString::fromStdString(b->name); }
+  }
+  ctx->services->toastService()->success(
+      QCoreApplication::translate("browser-hub", "Switched to %1").arg(scopeName));
+}
+
+bool handleCycleBrowserKeyPress(QKeyEvent *event, const BrowserExtensionService *service,
+                                const std::function<void()> &onCycle) {
+  if (!event || !service || !onCycle || event->type() != QEvent::KeyPress || event->isAutoRepeat()) {
+    return false;
+  }
+  if (service->browsers().size() <= 1) return false;
+  const Keyboard::KeyPress press(*event);
+  if (const auto sc = BrowserShortcutsRegistry::instance()->shortcutFor(BrowserShortcutId::HubCycleBrowser);
+      sc && press.matches(*sc)) {
+    onCycle();
+    return true;
+  }
+  return false;
+}
+
+void addCycleBrowserAction(ActionPanelState *panel, const BrowserExtensionService *service,
+                           const std::function<void()> &onCycle) {
+  if (!panel || !service || !onCycle || service->browsers().size() <= 1) return;
+  auto *sec = panel->createSection();
+  auto *act = new StaticAction(QCoreApplication::translate("browser-hub", "Cycle Connected Browser"),
+                               BuiltinIcon::SwitchWindows,
+                               [onCycle](ApplicationContext *) { onCycle(); });
+  BrowserShortcutsRegistry::instance()->apply(act, BrowserShortcutId::HubCycleBrowser);
+  sec->addAction(act);
 }
 
 } // namespace vicinae::browser_ui

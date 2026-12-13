@@ -1,4 +1,5 @@
 #include "builtins/browser/browser-bookmarks-view-host.hpp"
+#include "builtins/browser/browser-hub-actions.hpp"
 #include "builtins/browser/browser-icons-ui.hpp"
 #include "builtins/browser/browser-permission-guard.hpp"
 #include "builtins/browser/browser-shortcuts-registry.hpp"
@@ -63,9 +64,15 @@ const vicinae::browser_ui::PermissionStrings &permissionCfg() {
 
 } // namespace
 
+BrowserBookmarksViewHost::BrowserBookmarksViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
 QUrl BrowserBookmarksViewHost::qmlComponentUrl() const { return qml::componentUrl(u"BrowserBookmarksView"); }
 
-QString BrowserBookmarksViewHost::initialNavigationTitle() const { return tr("Bookmarks"); }
+QString BrowserBookmarksViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("Bookmarks"), context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
 
 ImageURL BrowserBookmarksViewHost::initialNavigationIcon() const {
   return ImageURL(BuiltinIcon::Bookmark).setBackgroundTint(SemanticColor::Red);
@@ -116,6 +123,11 @@ void BrowserBookmarksViewHost::textChanged(const QString &text) {
 }
 
 bool BrowserBookmarksViewHost::inputFilter(QKeyEvent *event) {
+  if (vicinae::browser_ui::handleCycleBrowserKeyPress(
+          event, context() ? context()->services->browserExtension() : nullptr,
+          [this]() { cycleBrowser(); })) {
+    return true;
+  }
   if (!event || event->type() != QEvent::KeyPress) return false;
   const auto mods = event->modifiers() & ~Qt::KeypadModifier;
   const Keyboard::Shortcut pressed(static_cast<Qt::Key>(event->key()), mods);
@@ -154,9 +166,22 @@ bool BrowserBookmarksViewHost::inputFilter(QKeyEvent *event) {
   return ListViewHost::inputFilter(event);
 }
 
+void BrowserBookmarksViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() {
+    m_autoRedirectApplied = false;
+    m_folderFilter.reset();
+    m_redirectedFolder.reset();
+    handleBrowsersChanged();
+  });
+}
+
 void BrowserBookmarksViewHost::handleBrowsersChanged() {
-  if (const auto access = context()->services->browserExtension()->permissionAccess(
-          BrowserExtensionService::BOOKMARKS_PERMISSION);
+  const auto *service = context()->services->browserExtension();
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !service->browsers().empty()) {
+    m_browserFilter.clear();
+  }
+  if (const auto access =
+          service->permissionAccess(BrowserExtensionService::BOOKMARKS_PERMISSION, m_browserFilter);
       access != m_access) {
     m_access = access;
     emit accessChanged();
@@ -168,11 +193,11 @@ void BrowserBookmarksViewHost::handleBrowsersChanged() {
 
 void BrowserBookmarksViewHost::reload() {
   const auto *browser = context()->services->browserExtension();
-  const bool fetching = browser->isFetchingBookmarks();
+  const bool fetching = browser->isFetchingBookmarks(m_browserFilter);
   setLoading(fetching);
 
   if (m_access == Access::Granted) {
-    auto bookmarks = browser->bookmarks();
+    auto bookmarks = browser->bookmarks(m_browserFilter);
     if (fetching && bookmarks.empty()) return;
     m_bookmarks = std::move(bookmarks);
   } else {
@@ -250,9 +275,17 @@ void BrowserBookmarksViewHost::rebuildFolderFilter() {
 }
 
 void BrowserBookmarksViewHost::updateHeaderAndPlaceholder() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  QString browserSuffix;
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      browserSuffix = QString::fromStdString(b->name);
+    }
+  }
   if (!m_folderFilter || m_folderFilter->empty()) {
-    setNavigationTitle(tr("Bookmarks"));
-    setSearchPlaceholderText(tr("Search in Bookmarks..."));
+    setNavigationTitle(vicinae::browser_ui::scopedViewTitle(tr("Bookmarks"), service, m_browserFilter));
+    setSearchPlaceholderText(browserSuffix.isEmpty() ? tr("Search in Bookmarks...")
+                                                     : tr("Search %1 Bookmarks...").arg(browserSuffix));
     return;
   }
 
@@ -261,8 +294,13 @@ void BrowserBookmarksViewHost::updateHeaderAndPlaceholder() {
   for (const auto &seg : *m_folderFilter) {
     parts.emplace_back(QString::fromStdString(seg));
   }
-  setNavigationTitle(parts.back());
-  setSearchPlaceholderText(tr("Search in %1...").arg(parts.join(QStringLiteral(" > "))));
+  setNavigationTitle(browserSuffix.isEmpty()
+                         ? parts.back()
+                         : QStringLiteral("%1 (%2)").arg(parts.back(), browserSuffix));
+  setSearchPlaceholderText(
+      browserSuffix.isEmpty()
+          ? tr("Search in %1...").arg(parts.join(QStringLiteral(" > ")))
+          : tr("Search %1 in %2...").arg(browserSuffix, parts.join(QStringLiteral(" > "))));
 }
 
 void BrowserBookmarksViewHost::enterFolder(const BrowserBookmark &folder) {
@@ -410,8 +448,13 @@ ImageUrl BrowserBookmarksViewHost::emptyIcon() const {
 
 std::unique_ptr<ActionPanelState> BrowserBookmarksViewHost::emptyActionPanel() {
   if (m_access != Access::Granted) {
-    return vicinae::browser_ui::buildPermissionEmptyActions(context(), m_access,
-                                                            BrowserExtensionService::BOOKMARKS_PERMISSION);
+    auto panel = vicinae::browser_ui::buildPermissionEmptyActions(
+        context(), m_access, BrowserExtensionService::BOOKMARKS_PERMISSION, m_browserFilter);
+    if (!panel) panel = std::make_unique<ListActionPanelState>();
+    vicinae::browser_ui::addCycleBrowserAction(
+        panel.get(), context() ? context()->services->browserExtension() : nullptr,
+        [this]() { cycleBrowser(); });
+    return panel;
   }
   auto panel = std::make_unique<ListActionPanelState>();
   if (m_folderFilter) {
@@ -431,5 +474,8 @@ std::unique_ptr<ActionPanelState> BrowserBookmarksViewHost::emptyActionPanel() {
     }
     sec->addAction(back);
   }
+  vicinae::browser_ui::addCycleBrowserAction(
+      panel.get(), context() ? context()->services->browserExtension() : nullptr,
+      [this]() { cycleBrowser(); });
   return panel;
 }

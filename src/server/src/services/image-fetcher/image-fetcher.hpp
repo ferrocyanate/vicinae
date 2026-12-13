@@ -32,7 +32,9 @@ class FetcherWorker : public QObject {
     auto reply = m_manager->get(req);
 
     connect(reply, &QNetworkReply::finished, this, [this, id, reply]() {
-      emit fetchFinished(id, reply->readAll());
+      const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+      const bool failed = (reply->error() != QNetworkReply::NoError) || (status >= 400);
+      emit fetchFinished(id, failed ? QByteArray{} : reply->readAll());
       m_replies.erase(id);
     });
 

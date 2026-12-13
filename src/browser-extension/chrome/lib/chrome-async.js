@@ -51,18 +51,38 @@ export async function detectBrowserIdentity() {
   let baseName = 'Chromium';
   let version;
   const brands = navigator.userAgentData?.brands || [];
-  const preferredOrder = ['Brave', 'Google Chrome', 'Vivaldi', 'Opera', 'Thorium', 'Helium', 'Chromium'];
-  for (const candidate of preferredOrder) {
-    const match = brands.find((b) => b.brand === candidate);
+  // Prefer distinctive Chromium forks before generic Google Chrome / Chromium brands,
+  // since forks (e.g. Helium) often retain Google Chrome / Chromium compatibility tokens.
+  const preferredOrder = [
+    ['Helium', 'Helium'],
+    ['Brave', 'Brave'],
+    ['Vivaldi', 'Vivaldi'],
+    ['Opera', 'Opera'],
+    ['Thorium', 'Thorium'],
+    ['Arc', 'Arc'],
+    ['Microsoft Edge', 'Microsoft Edge'],
+    ['Google Chrome', 'Chrome'],
+    ['Chromium', 'Chromium'],
+  ];
+  for (const [needle, labelName] of preferredOrder) {
+    const match = brands.find((b) => b.brand && b.brand.toLowerCase().includes(needle.toLowerCase()));
     if (match) {
-      baseName = match.brand === 'Google Chrome' ? 'Chrome' : match.brand;
+      baseName = labelName;
       version = match.version;
       break;
     }
   }
 
+  if (baseName === 'Chromium') {
+    const customBrand = brands.find((b) => b.brand && !/Not.?A.?Brand|Chromium|Google Chrome/i.test(b.brand));
+    if (customBrand) {
+      baseName = customBrand.brand;
+      version = customBrand.version || version;
+    }
+  }
+
   if (!version) {
-    const match = navigator.userAgent.match(/(?:Chrome|Edg|OPR|Brave)\/(\d+(?:\.\d+)*)/);
+    const match = navigator.userAgent.match(/(?:Helium|Brave|Edg|OPR|Vivaldi|Chrome)\/(\d+(?:\.\d+)*)/);
     if (match) version = match[1];
   }
 

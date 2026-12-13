@@ -11,6 +11,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "generated/ipc-server.hpp"
 #include "services/browser-extension/browser-preferences.hpp"
@@ -237,6 +239,8 @@ public:
     std::string name;
     std::string engine;
     std::optional<std::string> version;
+    std::optional<std::string> executableHint;
+    std::optional<int> hostPid;
     std::optional<std::vector<std::string>> permissions;
     std::optional<std::vector<std::string>> optionalPermissions;
     // null when the extension is too old to be talked to
@@ -291,7 +295,8 @@ public:
   void unregisterBrowser(const std::string &id);
   std::span<const BrowserInfo> browsers() const { return m_browsers; }
   const BrowserInfo *browser(std::string_view id) const;
-  PermissionAccess permissionAccess(std::string_view permission) const;
+  PermissionAccess permissionAccess(std::string_view permission,
+                                    std::string_view browserId = {}) const;
 
   void setTabs(const std::string &id, const std::vector<ipc_gen::BrowserTabInfo> &tabs);
   void applyTabDelta(const std::string &id, ipc_gen::BrowserTabDelta delta);
@@ -345,9 +350,9 @@ public:
                             int index = -1);
 
   // Bookmarks
-  std::vector<BrowserBookmark> bookmarks() const;
+  std::vector<BrowserBookmark> bookmarks(std::string_view browserId = {}) const;
   void fetchBookmarks();
-  bool isFetchingBookmarks() const;
+  bool isFetchingBookmarks(std::string_view browserId = {}) const;
   Future<ipc_gen::BrowserBookmarkInfo> createBookmark(const std::string &browserId,
                                                       const std::optional<std::string> &parentId,
                                                       const std::string &title,
@@ -359,17 +364,17 @@ public:
   Future<void> removeBookmark(const BrowserBookmark &bookmark);
 
   // History
-  std::vector<BrowserHistoryItem> history() const;
+  std::vector<BrowserHistoryItem> history(std::string_view browserId = {}) const;
   void searchHistory(const std::string &query);
-  bool isHistoryTruncated() const;
-  bool isFetchingHistory() const;
+  bool isHistoryTruncated(std::string_view browserId = {}) const;
+  bool isFetchingHistory(std::string_view browserId = {}) const;
   void clearHistoryResults();
   Future<void> removeHistoryUrl(const BrowserHistoryItem &item);
   Future<void> clearHistory(const std::string &browserId);
   Future<void> clearHistoryRange(const std::string &browserId, double startTime, double endTime);
 
   // Downloads
-  std::vector<BrowserDownload> downloads() const;
+  std::vector<BrowserDownload> downloads(std::string_view browserId = {}) const;
   void fetchDownloads(const std::string &query = {});
   Future<void> pauseDownload(const BrowserDownload &item);
   Future<void> resumeDownload(const BrowserDownload &item);
@@ -380,24 +385,24 @@ public:
   Future<void> showDownload(const BrowserDownload &item);
 
   // Sessions & Reading List
-  std::vector<BrowserSessionEntry> sessions() const;
+  std::vector<BrowserSessionEntry> sessions(std::string_view browserId = {}) const;
   void fetchSessions();
-  bool isFetchingSessions() const;
+  bool isFetchingSessions(std::string_view browserId = {}) const;
   Future<void> restoreSession(const BrowserSessionEntry &entry);
 
-  std::vector<BrowserReadingListItem> readingList() const;
+  std::vector<BrowserReadingListItem> readingList(std::string_view browserId = {}) const;
   void fetchReadingList();
-  bool isFetchingReadingList() const;
+  bool isFetchingReadingList(std::string_view browserId = {}) const;
   Future<void> addReadingListEntry(const std::string &browserId, const std::string &url,
                                    const std::string &title);
   Future<void> updateReadingListEntry(const BrowserReadingListItem &item, bool hasBeenRead);
   Future<void> removeReadingListEntry(const BrowserReadingListItem &item);
 
   // Media & Search
-  std::vector<BrowserMediaItem> mediaSessions() const;
+  std::vector<BrowserMediaItem> mediaSessions(std::string_view browserId = {}) const;
   std::optional<BrowserMediaItem> mediaForTab(const std::string &browserId, int tabId) const;
   void fetchMediaSessions();
-  bool isFetchingMediaSessions() const;
+  bool isFetchingMediaSessions(std::string_view browserId = {}) const;
   Future<void> controlMedia(const BrowserMediaItem &item, const std::string &action,
                             std::optional<double> value = std::nullopt);
   Future<void> controlMediaForTab(const std::string &browserId, int tabId, const std::string &action,
@@ -434,10 +439,20 @@ private:
   void setReadingListResult(const std::string &browserId, int requestId, ReadingListResult result);
   void setMediaResult(const std::string &browserId, int requestId, MediaResult result);
 
+  struct RecentBookmarkResult {
+    int64_t timestampMs = 0;
+    ipc_gen::BrowserBookmarkInfo bookmark;
+  };
+
+  void updateFocusedBrowserFromCompositor();
+
   WindowManager *m_windowManager = nullptr;
   vicinae::browser::BrowserPreferences m_preferences;
   std::unique_ptr<vicinae::browser::BrowserLocalStateStore> m_localState;
   std::vector<BrowserInfo> m_browsers;
+  std::string m_lastFocusedBrowserId;
+  std::unordered_set<std::string> m_inFlightBookmarks;
+  std::unordered_map<std::string, RecentBookmarkResult> m_recentBookmarks;
   QTimer m_bookmarksEviction;
   std::optional<std::string> m_historyQuery;
   int m_nextRequestId = 0;

@@ -5,6 +5,7 @@
 #include "ui/views/fuzzy-section.hpp"
 #include "ui/views/list-view-host.hpp"
 #include <QCoreApplication>
+#include <string>
 
 struct BrowserWindowEntry {
   BrowserExtensionService::BrowserWindow window;
@@ -69,16 +70,24 @@ class BrowserWindowsViewHost : public ListViewHost {
   Q_OBJECT
 
 public:
-  QString initialNavigationTitle() const override { return tr("Browser Windows & Groups"); }
+  explicit BrowserWindowsViewHost(std::string browserFilter = {});
+  QString initialNavigationTitle() const override;
   ImageURL initialNavigationIcon() const override {
     return ImageURL(BuiltinIcon::AppWindowList).setBackgroundTint(SemanticColor::Red);
   }
   void initialize() override;
   void loadInitialData() override;
+  bool inputFilter(QKeyEvent *event) override;
+
+protected:
+  std::unique_ptr<ActionPanelState> emptyActionPanel() override;
 
 private:
+  void cycleBrowser();
+  void updateHeaderAndTitle();
   void reload();
 
+  std::string m_browserFilter;
   BrowserWindowsSection m_windowsSection;
   BrowserTabGroupsSection m_groupsSection;
 };

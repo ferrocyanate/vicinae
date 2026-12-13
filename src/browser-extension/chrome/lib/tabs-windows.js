@@ -64,7 +64,10 @@ export async function focusTab({ tabId }) {
   const tab = await chromeCall((id, cb) => chrome.tabs.get(id, cb), tabId);
   await chromeCall((id, props, cb) => chrome.tabs.update(id, props, cb), tabId, { active: true });
   if (typeof tab.windowId === 'number') {
-    await chromeCall((id, props, cb) => chrome.windows.update(id, props, cb), tab.windowId, { focused: true });
+    await chromeCall((id, props, cb) => chrome.windows.update(id, props, cb), tab.windowId, {
+      focused: true,
+      drawAttention: false,
+    });
   }
 }
 
@@ -250,7 +253,10 @@ export async function createWindow({ urls, incognito, windowType, focused }) {
 }
 
 export async function focusWindow({ windowId }) {
-  await chromeCall((id, p, cb) => chrome.windows.update(id, p, cb), windowId, { focused: true });
+  await chromeCall((id, p, cb) => chrome.windows.update(id, p, cb), windowId, {
+    focused: true,
+    drawAttention: false,
+  });
 }
 
 export async function closeWindow({ windowId }) {

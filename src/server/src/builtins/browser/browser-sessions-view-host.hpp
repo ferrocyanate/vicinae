@@ -7,6 +7,7 @@
 #include "ui/views/fuzzy-section.hpp"
 #include "ui/views/list-view-host.hpp"
 #include <QCoreApplication>
+#include <string>
 
 using BrowserSessionEntry = BrowserExtensionService::BrowserSessionEntry;
 using BrowserReadingListItem = BrowserExtensionService::BrowserReadingListItem;
@@ -69,14 +70,16 @@ signals:
   void accessChanged();
 
 public:
+  explicit BrowserSessionsViewHost(std::string browserFilter = {});
   QUrl qmlComponentUrl() const override;
-  QString initialNavigationTitle() const override { return tr("Recently Closed & Reading List"); }
+  QString initialNavigationTitle() const override;
   ImageURL initialNavigationIcon() const override {
     return ImageURL(BuiltinIcon::RotateAntiClockwise).setBackgroundTint(SemanticColor::Red);
   }
   QVariantMap qmlProperties() override;
   void initialize() override;
   void loadInitialData() override;
+  bool inputFilter(QKeyEvent *event) override;
 
   QString emptyTitle() const;
   QString emptyDescription() const;
@@ -89,8 +92,11 @@ private:
   using Access = BrowserExtensionService::PermissionAccess;
 
   void handleBrowsersChanged();
+  void cycleBrowser();
+  void updateHeaderAndTitle();
   void reload();
 
+  std::string m_browserFilter;
   BrowserSessionsSection m_sessionsSection;
   BrowserReadingListSection m_readingListSection;
   Access m_access = Access::Granted;

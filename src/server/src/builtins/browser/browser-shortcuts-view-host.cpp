@@ -24,6 +24,7 @@ constexpr std::array<BrowserShortcutViewGroup, 12> kGroupOrder = {
     BrowserShortcutViewGroup::WindowsOverview, BrowserShortcutViewGroup::MediaOverview,
 };
 
+constexpr QStringView EDITED_SCOPE_ID = u"edited";
 constexpr QStringView ICONS_SCOPE_ID = u"icons_colors";
 
 constexpr std::array<BrowserIconGroup, 3> kIconGroupOrder = {
@@ -284,11 +285,29 @@ void BrowserShortcutsViewHost::setShortcut(int shortcutId, int key, int modifier
   }
 }
 
+QString BrowserShortcutsViewHost::emptyTitle() const {
+  if (m_currentScopeId == EDITED_SCOPE_ID && searchText().trimmed().isEmpty()) {
+    return tr("No edited shortcuts or icons");
+  }
+  return tr("No matching browser shortcuts");
+}
+
+QString BrowserShortcutsViewHost::emptyDescription() const {
+  if (m_currentScopeId == EDITED_SCOPE_ID && searchText().trimmed().isEmpty()) {
+    return tr("All browser shortcuts and icons match defaults. Pick All Browser Views to edit any action.");
+  }
+  return tr("Try clearing your search filter or selecting All Browser Views.");
+}
+
 void BrowserShortcutsViewHost::buildGroupFilterModel() {
   QVariantList items;
   items.push_back(QVariantMap{
       {QStringLiteral("id"), QStringLiteral("all")},
       {QStringLiteral("displayName"), tr("All Browser Views")},
+  });
+  items.push_back(QVariantMap{
+      {QStringLiteral("id"), EDITED_SCOPE_ID.toString()},
+      {QStringLiteral("displayName"), tr("Edited Only")},
   });
 
   for (const auto group : kGroupOrder) {
@@ -337,10 +356,11 @@ void BrowserShortcutsViewHost::reloadSections() {
   const auto defs = reg->definitions();
   const auto *iconReg = BrowserIconsRegistry::instance();
   const auto iconDefs = iconReg->definitions();
+  const bool editedOnly = (m_currentScopeId == EDITED_SCOPE_ID);
   const bool showIconsOnly = (m_currentScopeId == ICONS_SCOPE_ID);
-  const bool includeIcons = showIconsOnly || (m_currentScopeId == QLatin1String("all"));
+  const bool includeIcons = showIconsOnly || editedOnly || (m_currentScopeId == QLatin1String("all"));
   const bool rebuildTopology =
-      ((m_sections.empty() && m_iconSections.empty()) || m_attachedScopeId != m_currentScopeId);
+      (editedOnly || (m_sections.empty() && m_iconSections.empty()) || m_attachedScopeId != m_currentScopeId);
 
   BrowserIconsSection::Callbacks iconCbs{
       .onUpdated = [this](BrowserIconId) { reloadSections(); },
@@ -372,7 +392,7 @@ void BrowserShortcutsViewHost::reloadSections() {
   size_t secIdx = 0;
   if (!showIconsOnly) {
     for (const auto group : kGroupOrder) {
-      if (m_currentScopeId != QLatin1String("all") &&
+      if (!editedOnly && m_currentScopeId != QLatin1String("all") &&
           BrowserShortcutsRegistry::viewGroupId(group) != m_currentScopeId) {
         continue;
       }
@@ -381,6 +401,7 @@ void BrowserShortcutsViewHost::reloadSections() {
       std::vector<BrowserShortcutRow> rows;
       for (const auto &def : defs) {
         if (def.group != group) continue;
+        if (editedOnly && !reg->isCustomized(def.id)) continue;
         const auto current = reg->shortcutFor(def.id);
         rows.push_back({
             .id = def.id,
@@ -417,6 +438,7 @@ void BrowserShortcutsViewHost::reloadSections() {
       std::vector<BrowserIconRow> rows;
       for (const auto &def : iconDefs) {
         if (def.group != group) continue;
+        if (editedOnly && !iconReg->isCustomized(def.id)) continue;
         rows.push_back({
             .id = def.id,
             .keyName = QString::fromLatin1(def.key),

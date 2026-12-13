@@ -158,16 +158,13 @@ TEST_CASE("BrowserShortcutsRegistry has zero default conflicts and persists over
       INFO("Checking default shortcut: " << def.key);
       CHECK(def.id == static_cast<BrowserShortcutId>(i));
       CHECK(reg.currentConflictText(def.id).isEmpty());
-      const bool isCtrlEnter =
-          def.defaultShortcut.key() == Qt::Key_Return && def.defaultShortcut.mods() == Qt::ControlModifier;
-      CHECK_FALSE(isCtrlEnter);
     }
 
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::GroupCloseAll) ==
           Keyboard::Shortcut(Qt::Key_X, Qt::ControlModifier));
     CHECK(reg.definition(BrowserShortcutId::GroupOpen).icon == BuiltinIcon::Layers);
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::WebOpenCurrentTab) ==
-          Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
+          Keyboard::Shortcut(Qt::Key_Return, Qt::ControlModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksOpenCurrentTab) ==
           Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksParentFolder) ==
@@ -175,7 +172,9 @@ TEST_CASE("BrowserShortcutsRegistry has zero default conflicts and persists over
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::HistoryOpenCurrentTab) ==
           Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::WebOpenBackground) ==
-          Keyboard::Shortcut(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier));
+          Keyboard::Shortcut(Qt::Key_Backslash));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::TabClose) ==
+          Keyboard::Shortcut(Qt::Key_Return, Qt::ControlModifier));
     CHECK_FALSE(BrowserPreferences{}.includeAllWindows);
 
     // Unassigned-by-default actions resolve cleanly to std::nullopt without overriding
@@ -223,7 +222,7 @@ TEST_CASE("BrowserShortcutsRegistry has zero default conflicts and persists over
 
     REQUIRE(reloaded.resetShortcut(BrowserShortcutId::HubOpenSessions));
     CHECK(reloaded.shortcutFor(BrowserShortcutId::HubOpenSessions) ==
-          Keyboard::Shortcut(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier));
+          Keyboard::Shortcut(Qt::Key_Space, Qt::ControlModifier));
     CHECK_FALSE(reloaded.isCustomized(BrowserShortcutId::HubOpenSessions));
 
     REQUIRE(reloaded.resetAll());
@@ -250,12 +249,14 @@ TEST_CASE("BrowserIconsRegistry validates icons, hex/named colors, and persists 
       CHECK(defs[i].id == static_cast<BrowserIconId>(i));
     }
 
-    CHECK(reg.iconNameFor(BrowserIconId::WebSearch) == "globe-01");
+    CHECK(reg.iconNameFor(BrowserIconId::WebSearch) == "arrow-right-circle-filled");
     CHECK(reg.colorSpecFor(BrowserIconId::WebSearch) == "green");
     CHECK(reg.iconNameFor(BrowserIconId::LuckySearch) == "brush");
     CHECK(reg.colorSpecFor(BrowserIconId::LuckySearch) == "pink");
-    CHECK(reg.iconNameFor(BrowserIconId::TabDiscarded) == "moon");
+    CHECK(reg.iconNameFor(BrowserIconId::TabDiscarded) == "livestream-disabled-01");
     CHECK(reg.colorSpecFor(BrowserIconId::TabDiscarded) == "secondary-text");
+    CHECK(reg.iconNameFor(BrowserIconId::TabFallback) == "center");
+    CHECK(reg.iconNameFor(BrowserIconId::BookmarkFallback) == "center");
     CHECK(reg.iconNameFor(BrowserIconId::CollapsedGroup) == "layers");
     CHECK_FALSE(reg.colorFor(BrowserIconId::CollapsedGroup).has_value());
     CHECK_FALSE(reg.isCustomized(BrowserIconId::WebSearch));
@@ -310,12 +311,12 @@ TEST_CASE("BrowserIconsRegistry validates icons, hex/named colors, and persists 
 
     REQUIRE(reloaded.resetSlot(BrowserIconId::WebSearch));
     CHECK_FALSE(reloaded.isCustomized(BrowserIconId::WebSearch));
-    CHECK(reloaded.iconNameFor(BrowserIconId::WebSearch) == "globe-01");
+    CHECK(reloaded.iconNameFor(BrowserIconId::WebSearch) == "arrow-right-circle-filled");
     CHECK(reloaded.colorSpecFor(BrowserIconId::WebSearch) == "green");
 
     REQUIRE(reloaded.resetAll());
     CHECK_FALSE(reloaded.isCustomized(BrowserIconId::TabDiscarded));
-    CHECK(reloaded.iconNameFor(BrowserIconId::TabDiscarded) == "moon");
+    CHECK(reloaded.iconNameFor(BrowserIconId::TabDiscarded) == "livestream-disabled-01");
     CHECK_FALSE(reloaded.isCustomized(BrowserIconId::LuckySearch));
   }
 

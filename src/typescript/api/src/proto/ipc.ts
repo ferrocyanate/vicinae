@@ -167,6 +167,8 @@ export type BrowserInitRequest = {
 	permissions?: string[];
 	optionalPermissions?: string[];
 	protocolVersion?: number;
+	executableHint?: string;
+	hostPid?: number;
 }
 
 export type BrowserTabInfo = {

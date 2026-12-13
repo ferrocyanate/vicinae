@@ -11,8 +11,11 @@
 #include "theme/colors.hpp"
 #include "ui/action-panel/action.hpp"
 #include "ui/views/view-utils.hpp"
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QSet>
+#include <algorithm>
+#include <ranges>
 #include <set>
 #include <unordered_map>
 
@@ -24,11 +27,26 @@ namespace {
 constexpr QStringView ALL_BROWSERS_SCOPE = u"browser:all";
 constexpr QStringView ALL_WINDOWS_SCOPE = u"window:all";
 constexpr QStringView BROWSER_SCOPE_PREFIX = u"browser:";
+constexpr QStringView BROWSER_ALL_SUFFIX = u":all";
 constexpr QStringView WINDOW_SCOPE_PREFIX = u"window:";
 constexpr QStringView SEARCH_MODE_STORAGE_KEY = u"switchTabsSearchMode";
 constexpr QStringView COLLAPSE_GROUPS_STORAGE_KEY = u"switchTabsCollapsed";
 constexpr QStringView BROWSER_SCOPE_STORAGE_KEY = u"switchTabsBrowserScope";
 constexpr QStringView WINDOW_SCOPE_STORAGE_KEY = u"switchTabsWindowScope";
+constexpr QStringView WINDOW_FILTERS_STORAGE_KEY = u"switchTabsWindowFilters";
+
+QString formatWindowLabel(const BrowserExtensionService::BrowserWindow &w, int ordinal,
+                          bool includeTabHint) {
+  QString title =
+      (w.windowType == "popup") ? QCoreApplication::translate("BrowserTabsViewHost", "Popup #%1").arg(ordinal)
+                                : QCoreApplication::translate("BrowserTabsViewHost", "Window %1").arg(ordinal);
+  if (w.focused) { title += QCoreApplication::translate("BrowserTabsViewHost", " (Active)"); }
+  if (includeTabHint && w.activeTabTitle && !w.activeTabTitle->empty()) {
+    const QString tabHint = QString::fromStdString(*w.activeTabTitle).simplified();
+    if (!tabHint.isEmpty()) { title += QStringLiteral(" • %1").arg(tabHint); }
+  }
+  return title;
+}
 
 } // namespace
 
@@ -51,7 +69,6 @@ void BrowserTabsViewHost::initialize() {
   attachSources({&m_tabsSection});
 
   auto *browser = context()->services->browserExtension();
-  const auto &prefs = browser->preferences();
 
   if (const auto savedMode = command()->storage().getItem(SEARCH_MODE_STORAGE_KEY.toString());
       savedMode.isString()) {
@@ -70,6 +87,16 @@ void BrowserTabsViewHost::initialize() {
     m_explicitExpandGroups = false;
   }
 
+  if (const auto savedFilters = command()->storage().getItem(WINDOW_FILTERS_STORAGE_KEY.toString());
+      savedFilters.isObject()) {
+    const QJsonObject obj = savedFilters.toObject();
+    for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+      if (it.value().isDouble()) {
+        m_windowFilters[it.key().toStdString()] = it.value().toInt(ALL_WINDOWS_SENTINEL);
+      }
+    }
+  }
+
   if (const auto savedBrowser = command()->storage().getItem(BROWSER_SCOPE_STORAGE_KEY.toString());
       savedBrowser.isString()) {
     m_selectedBrowserId = savedBrowser.toString().toStdString();
@@ -80,22 +107,20 @@ void BrowserTabsViewHost::initialize() {
     if (winVal == ALL_WINDOWS_SCOPE) {
       m_selectedWindowId.reset();
       m_selectedWindowBrowserId.reset();
-      m_windowExplicitlyChosen = prefs.includeAllWindows;
     } else if (const qsizetype sep = winVal.lastIndexOf(u':'); sep > 0) {
       bool ok = false;
       const int wid = winVal.mid(sep + 1).toInt(&ok);
       if (ok) {
         m_selectedWindowBrowserId = winVal.left(sep).toStdString();
         m_selectedWindowId = wid;
-        m_windowExplicitlyChosen = true;
+        if (m_windowFilters.find(*m_selectedWindowBrowserId) == m_windowFilters.end()) {
+          m_windowFilters[*m_selectedWindowBrowserId] = wid;
+        }
       }
     } else {
       bool ok = false;
       const int wid = winVal.toInt(&ok);
-      if (ok) {
-        m_selectedWindowId = wid;
-        m_windowExplicitlyChosen = true;
-      }
+      if (ok) { m_selectedWindowId = wid; }
     }
   }
 
@@ -242,7 +267,7 @@ bool BrowserTabsViewHost::inputFilter(QKeyEvent *event) {
     const auto *reg = BrowserShortcutsRegistry::instance();
     if (const auto winSc = reg->shortcutFor(BrowserShortcutId::HubCycleWindow);
         winSc && press.matches(*winSc)) {
-      if (!context()->services->browserExtension()->windows().empty()) {
+      if (cycleableWindowTargets().size() > 1) {
         cycleWindow();
         return true;
       }
@@ -330,43 +355,37 @@ QString BrowserTabsViewHost::effectiveBrowserName() const {
 
 QString BrowserTabsViewHost::scopeLabel() const {
   const auto *service = context()->services->browserExtension();
-  const auto browsers = service->browsers();
-  QString base;
+  const bool allowAllWindows = service->preferences().includeAllWindows;
+
   const std::string displayBrowserId =
       m_selectedWindowId && m_selectedWindowBrowserId && !m_selectedWindowBrowserId->empty()
           ? *m_selectedWindowBrowserId
           : m_selectedBrowserId;
 
-  if (displayBrowserId.empty()) {
-    base = browsers.size() == 1 ? QString::fromStdString(browsers.front().name) : tr("All Browsers");
-  } else if (const auto *b = service->browser(displayBrowserId)) {
-    base = QString::fromStdString(b->name);
-  } else {
-    base = tr("All Browsers");
+  if (displayBrowserId.empty()) { return tr("All Browsers"); }
+
+  QString base = tr("Browser");
+  if (const auto *b = service->browser(displayBrowserId)) { base = QString::fromStdString(b->name); }
+
+  std::vector<BrowserExtensionService::BrowserWindow> browserWindows;
+  for (const auto &w : service->windows()) {
+    if (w.browserId == displayBrowserId) browserWindows.push_back(w);
   }
+  std::ranges::sort(browserWindows, [](const auto &a, const auto &b) { return a.id < b.id; });
 
   if (m_selectedWindowId) {
-    int ordinal = 0;
-    int idx = 0;
-    QString winType = QStringLiteral("normal");
-    for (const auto &w : service->windows()) {
-      if (!m_selectedBrowserId.empty() && w.browserId != m_selectedBrowserId) continue;
-      ++idx;
-      const bool sameBrowser = !m_selectedWindowBrowserId || w.browserId == *m_selectedWindowBrowserId;
-      if (w.id == *m_selectedWindowId && sameBrowser) {
-        ordinal = idx;
-        winType = QString::fromStdString(w.windowType);
-        break;
+    if (!allowAllWindows && browserWindows.size() <= 1) { return base; }
+    for (int i = 0; std::cmp_less(i, browserWindows.size()); ++i) {
+      if (browserWindows[i].id == *m_selectedWindowId) {
+        return (browserWindows[i].windowType == "popup") ? tr("%1 • Popup #%2").arg(base).arg(i + 1)
+                                                       : tr("%1 • Window %2").arg(base).arg(i + 1);
       }
-    }
-    if (ordinal > 0) {
-      return (winType == QLatin1String("popup")) ? tr("%1 • Popup #%2").arg(base).arg(ordinal)
-                                                 : tr("%1 • Window %2").arg(base).arg(ordinal);
     }
     return tr("%1 • Window %2").arg(base).arg(*m_selectedWindowId);
   }
 
-  if (service->preferences().includeAllWindows) { return tr("%1 • All Windows").arg(base); }
+  if (allowAllWindows && browserWindows.size() > 1) { return tr("%1 • All Windows").arg(base); }
+  if (allowAllWindows && browserWindows.size() == 1) { return tr("%1 • All Windows").arg(base); }
   return base;
 }
 
@@ -422,12 +441,13 @@ void BrowserTabsViewHost::textChanged(const QString &text) {
 }
 
 std::vector<BrowserTabsViewHost::WindowTarget> BrowserTabsViewHost::cycleableWindowTargets() const {
+  if (m_selectedBrowserId.empty()) return {};
   const auto *service = context()->services->browserExtension();
   std::vector<WindowTarget> targets;
   for (const auto &w : service->windows()) {
-    if (!m_selectedBrowserId.empty() && w.browserId != m_selectedBrowserId) continue;
-    targets.push_back({.browserId = w.browserId, .windowId = w.id});
+    if (w.browserId == m_selectedBrowserId) { targets.push_back({.browserId = w.browserId, .windowId = w.id}); }
   }
+  std::ranges::sort(targets, [](const auto &a, const auto &b) { return a.windowId < b.windowId; });
   return targets;
 }
 
@@ -435,6 +455,11 @@ void BrowserTabsViewHost::saveScopeSelection() {
   if (!command()) return;
   command()->storage().setItem(BROWSER_SCOPE_STORAGE_KEY.toString(),
                                QString::fromStdString(m_selectedBrowserId));
+  QJsonObject filtersObj;
+  for (const auto &[bId, wId] : m_windowFilters) {
+    filtersObj.insert(QString::fromStdString(bId), wId);
+  }
+  command()->storage().setItem(WINDOW_FILTERS_STORAGE_KEY.toString(), filtersObj);
   if (m_selectedWindowId) {
     const std::string bId = m_selectedWindowBrowserId.value_or(
         m_selectedBrowserId.empty() ? effectiveBrowserId() : m_selectedBrowserId);
@@ -446,23 +471,36 @@ void BrowserTabsViewHost::saveScopeSelection() {
 }
 
 void BrowserTabsViewHost::cycleBrowser() {
-  const auto browsers = context()->services->browserExtension()->browsers();
+  const auto *service = context()->services->browserExtension();
+  const auto browsers = service->browsers();
   if (browsers.size() <= 1) return;
 
-  if (m_selectedBrowserId.empty()) {
-    m_selectedBrowserId = browsers.front().id;
+  const bool allowAll = service->preferences().includeAllWindows;
+  std::vector<std::string> cycleOrder;
+  cycleOrder.reserve(browsers.size() + 1);
+  if (allowAll) cycleOrder.emplace_back();
+  for (const auto &b : browsers) {
+    cycleOrder.push_back(b.id);
+  }
+
+  auto it = std::ranges::find(cycleOrder, m_selectedBrowserId);
+  if (it == cycleOrder.end() || std::next(it) == cycleOrder.end()) {
+    m_selectedBrowserId = cycleOrder.front();
   } else {
-    auto it = std::ranges::find_if(browsers, [&](const auto &b) { return b.id == m_selectedBrowserId; });
-    if (it == browsers.end() || std::next(it) == browsers.end()) {
-      m_selectedBrowserId.clear();
-    } else {
-      m_selectedBrowserId = std::next(it)->id;
-    }
+    m_selectedBrowserId = *std::next(it);
   }
 
   m_selectedWindowId.reset();
   m_selectedWindowBrowserId.reset();
-  m_windowExplicitlyChosen = context()->services->browserExtension()->preferences().includeAllWindows;
+
+  if (!m_selectedBrowserId.empty()) {
+    if (auto wIt = m_windowFilters.find(m_selectedBrowserId);
+        wIt != m_windowFilters.end() && wIt->second >= 0) {
+      m_selectedWindowId = wIt->second;
+      m_selectedWindowBrowserId = m_selectedBrowserId;
+    }
+  }
+
   m_reloadTimer.stop();
   rebuildScopeModel();
   saveScopeSelection();
@@ -474,36 +512,15 @@ void BrowserTabsViewHost::cycleBrowser() {
 void BrowserTabsViewHost::cycleWindow() {
   const auto *service = context()->services->browserExtension();
   auto targets = cycleableWindowTargets();
-  if (targets.empty()) {
-    for (const auto &w : service->windows()) {
-      targets.push_back({.browserId = w.browserId, .windowId = w.id});
-    }
-  }
-  if (targets.empty()) return;
+  if (targets.size() <= 1) return;
 
   const bool allowAllWindows = service->preferences().includeAllWindows;
-  if (!allowAllWindows && targets.size() <= 1) {
-    m_selectedWindowBrowserId = targets.front().browserId;
-    m_selectedWindowId = targets.front().windowId;
-    m_windowExplicitlyChosen = true;
-    m_reloadTimer.stop();
-    rebuildScopeModel();
-    saveScopeSelection();
-    updatePlaceholder();
-    syncSections(m_lastSuggestions, true);
-    context()->services->toastService()->setToast(tr("Only 1 window open (%1)").arg(scopeLabel()),
-                                                  ToastStyle::Info);
-    return;
-  }
-
-  m_windowExplicitlyChosen = true;
   if (!m_selectedWindowId) {
     m_selectedWindowBrowserId = targets.front().browserId;
     m_selectedWindowId = targets.front().windowId;
   } else {
     auto it = std::ranges::find_if(targets, [&](const WindowTarget &t) {
-      return t.windowId == *m_selectedWindowId &&
-             (!m_selectedWindowBrowserId || t.browserId == *m_selectedWindowBrowserId);
+      return t.windowId == *m_selectedWindowId && t.browserId == m_selectedBrowserId;
     });
     if (it == targets.end() || std::next(it) == targets.end()) {
       if (allowAllWindows) {
@@ -518,6 +535,10 @@ void BrowserTabsViewHost::cycleWindow() {
       m_selectedWindowBrowserId = next.browserId;
       m_selectedWindowId = next.windowId;
     }
+  }
+
+  if (!m_selectedBrowserId.empty()) {
+    m_windowFilters[m_selectedBrowserId] = m_selectedWindowId.value_or(ALL_WINDOWS_SENTINEL);
   }
 
   m_reloadTimer.stop();
@@ -535,16 +556,19 @@ void BrowserTabsViewHost::setScopeFilter(const QString &id) {
     m_selectedBrowserId.clear();
     m_selectedWindowId.reset();
     m_selectedWindowBrowserId.reset();
-    m_windowExplicitlyChosen = allowAllWindows;
   } else if (id == ALL_WINDOWS_SCOPE) {
     m_selectedWindowId.reset();
     m_selectedWindowBrowserId.reset();
-    m_windowExplicitlyChosen = allowAllWindows;
+    if (!m_selectedBrowserId.empty() && allowAllWindows) {
+      m_windowFilters[m_selectedBrowserId] = ALL_WINDOWS_SENTINEL;
+    }
   } else if (id.startsWith(BROWSER_SCOPE_PREFIX)) {
-    m_selectedBrowserId = id.mid(BROWSER_SCOPE_PREFIX.size()).toStdString();
+    QString bIdStr = id.mid(BROWSER_SCOPE_PREFIX.size());
+    if (bIdStr.endsWith(BROWSER_ALL_SUFFIX)) bIdStr.chop(BROWSER_ALL_SUFFIX.size());
+    m_selectedBrowserId = bIdStr.toStdString();
     m_selectedWindowId.reset();
     m_selectedWindowBrowserId.reset();
-    m_windowExplicitlyChosen = allowAllWindows;
+    if (!m_selectedBrowserId.empty()) { m_windowFilters[m_selectedBrowserId] = ALL_WINDOWS_SENTINEL; }
   } else if (id.startsWith(WINDOW_SCOPE_PREFIX)) {
     const QString rest = id.mid(WINDOW_SCOPE_PREFIX.size());
     const qsizetype sep = rest.lastIndexOf(u':');
@@ -553,8 +577,10 @@ void BrowserTabsViewHost::setScopeFilter(const QString &id) {
       m_selectedWindowBrowserId = m_selectedBrowserId;
       bool ok = false;
       const int wid = rest.mid(sep + 1).toInt(&ok);
-      if (ok) m_selectedWindowId = wid;
-      m_windowExplicitlyChosen = true;
+      if (ok) {
+        m_selectedWindowId = wid;
+        m_windowFilters[m_selectedBrowserId] = wid;
+      }
     }
   }
 
@@ -568,98 +594,168 @@ void BrowserTabsViewHost::setScopeFilter(const QString &id) {
 void BrowserTabsViewHost::rebuildScopeModel() {
   const auto *service = context()->services->browserExtension();
   const auto browsers = service->browsers();
-  const auto windows = service->windows();
+  const auto allWindows = service->windows();
   const bool allowAllWindows = service->preferences().includeAllWindows;
 
-  if (!m_selectedBrowserId.empty() && !service->browser(m_selectedBrowserId)) {
+  std::unordered_map<std::string, std::vector<BrowserExtensionService::BrowserWindow>> windowsByBrowser;
+  for (const auto &w : allWindows) {
+    windowsByBrowser[w.browserId].push_back(w);
+  }
+  for (auto &[_, wins] : windowsByBrowser) {
+    std::ranges::sort(wins, [](const auto &a, const auto &b) { return a.id < b.id; });
+  }
+
+  if (browsers.empty()) {
     m_selectedBrowserId.clear();
     m_selectedWindowId.reset();
     m_selectedWindowBrowserId.reset();
-  }
+  } else {
+    if (!m_selectedBrowserId.empty() && !service->browser(m_selectedBrowserId)) {
+      m_selectedBrowserId.clear();
+      m_selectedWindowId.reset();
+      m_selectedWindowBrowserId.reset();
+    }
 
-  if (m_selectedWindowId) {
-    const bool stillExists = std::ranges::any_of(windows, [&](const auto &w) {
-      return w.id == *m_selectedWindowId &&
-             (m_selectedBrowserId.empty() || w.browserId == m_selectedBrowserId) &&
-             (!m_selectedWindowBrowserId || w.browserId == *m_selectedWindowBrowserId);
-    });
-    if (!stillExists) {
+    if (browsers.size() == 1) {
+      m_selectedBrowserId = browsers.front().id;
+    } else if (m_selectedBrowserId.empty() && !allowAllWindows) {
+      m_selectedBrowserId = effectiveBrowserId();
+      if (m_selectedBrowserId.empty()) m_selectedBrowserId = browsers.front().id;
+    }
+
+    if (!m_selectedBrowserId.empty()) {
+      const auto &wins = windowsByBrowser[m_selectedBrowserId];
+
+      // Restore per-browser remembered window if switching browser or normalizing state
+      if (m_selectedWindowId && m_selectedWindowBrowserId &&
+          *m_selectedWindowBrowserId != m_selectedBrowserId) {
+        m_selectedWindowId.reset();
+        m_selectedWindowBrowserId.reset();
+      }
+      if (!m_selectedWindowId) {
+        if (auto fIt = m_windowFilters.find(m_selectedBrowserId);
+            fIt != m_windowFilters.end() && fIt->second >= 0) {
+          m_selectedWindowId = fIt->second;
+          m_selectedWindowBrowserId = m_selectedBrowserId;
+        }
+      }
+
+      if (m_selectedWindowId) {
+        const bool exists = std::ranges::any_of(
+            wins, [&](const auto &w) { return w.id == *m_selectedWindowId; });
+        if (!exists) {
+          m_selectedWindowId.reset();
+          m_selectedWindowBrowserId.reset();
+          if (allowAllWindows && wins.size() > 1) {
+            m_windowFilters[m_selectedBrowserId] = ALL_WINDOWS_SENTINEL;
+          }
+        }
+      }
+
+      if (!m_selectedWindowId && !wins.empty()) {
+        const bool rememberedAll =
+            allowAllWindows &&
+            m_windowFilters.contains(m_selectedBrowserId) &&
+            m_windowFilters.at(m_selectedBrowserId) == ALL_WINDOWS_SENTINEL;
+        if (!allowAllWindows || !rememberedAll) {
+          if (!allowAllWindows) {
+            const auto focusedIt =
+                std::ranges::find_if(wins, [](const auto &w) { return w.focused; });
+            const auto &picked = (focusedIt != wins.end()) ? *focusedIt : wins.front();
+            m_selectedWindowId = picked.id;
+            m_selectedWindowBrowserId = picked.browserId;
+          }
+        }
+      }
+
+      if (m_selectedWindowId) {
+        m_selectedWindowBrowserId = m_selectedBrowserId;
+        m_windowFilters[m_selectedBrowserId] = *m_selectedWindowId;
+      } else if (allowAllWindows) {
+        m_selectedWindowBrowserId.reset();
+        m_windowFilters[m_selectedBrowserId] = ALL_WINDOWS_SENTINEL;
+      }
+    } else {
+      // All Browsers active
       m_selectedWindowId.reset();
       m_selectedWindowBrowserId.reset();
     }
   }
 
-  if (!allowAllWindows && !m_selectedWindowId) {
-    const std::string targetBrowser = effectiveBrowserId();
-    std::vector<BrowserExtensionService::BrowserWindow> candidateWins;
-    for (const auto &w : windows) {
-      if (!m_selectedBrowserId.empty()) {
-        if (w.browserId == m_selectedBrowserId) candidateWins.push_back(w);
-      } else if (targetBrowser.empty() || browsers.size() <= 1 || w.browserId == targetBrowser) {
-        candidateWins.push_back(w);
-      }
-    }
-    if (candidateWins.empty()) candidateWins = windows;
-    if (!candidateWins.empty()) {
-      const auto focusedIt =
-          std::ranges::find_if(candidateWins, [](const auto &w) { return w.focused; });
-      const auto &picked = (focusedIt != candidateWins.end()) ? *focusedIt : candidateWins.front();
-      m_selectedWindowId = picked.id;
-      m_selectedWindowBrowserId = picked.browserId;
-    }
-  }
+  QVariantList sections;
 
-  QVariantList items;
-  if (browsers.size() > 1) {
-    items.push_back(QVariantMap{
+  if (browsers.size() > 1 && allowAllWindows) {
+    QVariantList allItems;
+    allItems.push_back(QVariantMap{
         {QStringLiteral("id"), ALL_BROWSERS_SCOPE.toString()},
+        {QStringLiteral("title"), tr("All Browsers")},
         {QStringLiteral("displayName"), tr("All Browsers")},
     });
-    for (const auto &b : browsers) {
-      items.push_back(QVariantMap{
-          {QStringLiteral("id"), QStringLiteral("browser:%1").arg(QString::fromStdString(b.id))},
-          {QStringLiteral("displayName"), QString::fromStdString(b.name)},
+    sections.push_back(QVariantMap{
+        {QStringLiteral("title"), QString()},
+        {QStringLiteral("items"), allItems},
+    });
+  }
+
+  for (const auto &b : browsers) {
+    const QString bName = QString::fromStdString(b.name);
+    const QString bIdQt = QString::fromStdString(b.id);
+    const auto &wins = windowsByBrowser[b.id];
+
+    QVariantList bItems;
+    QString sectionTitle;
+
+    if (wins.empty()) {
+      bItems.push_back(QVariantMap{
+          {QStringLiteral("id"), QStringLiteral("browser:%1:all").arg(bIdQt)},
+          {QStringLiteral("title"), bName},
+          {QStringLiteral("displayName"), bName},
       });
+    } else if (wins.size() == 1 && !allowAllWindows) {
+      const auto &w = wins.front();
+      bItems.push_back(QVariantMap{
+          {QStringLiteral("id"), QStringLiteral("window:%1:%2").arg(bIdQt).arg(w.id)},
+          {QStringLiteral("title"), bName},
+          {QStringLiteral("displayName"), bName},
+      });
+    } else {
+      sectionTitle = bName;
+      if (allowAllWindows) {
+        bItems.push_back(QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("browser:%1:all").arg(bIdQt)},
+            {QStringLiteral("title"), tr("All Windows")},
+            {QStringLiteral("displayName"),
+             browsers.size() == 1 ? tr("All Windows") : tr("%1 • All Windows").arg(bName)},
+        });
+      }
+      for (int i = 0; std::cmp_less(i, wins.size()); ++i) {
+        const auto &w = wins[i];
+        const QString winShort = (w.windowType == "popup") ? tr("Popup #%1").arg(i + 1)
+                                                           : tr("Window %1").arg(i + 1);
+        bItems.push_back(QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("window:%1:%2").arg(bIdQt).arg(w.id)},
+            {QStringLiteral("title"), formatWindowLabel(w, i + 1, true)},
+            {QStringLiteral("displayName"),
+             browsers.size() == 1 ? winShort : QStringLiteral("%1 • %2").arg(bName, winShort)},
+        });
+      }
     }
-  }
 
-  if (allowAllWindows) {
-    items.push_back(QVariantMap{
-        {QStringLiteral("id"), ALL_WINDOWS_SCOPE.toString()},
-        {QStringLiteral("displayName"), tr("All Windows")},
+    sections.push_back(QVariantMap{
+        {QStringLiteral("title"), sectionTitle},
+        {QStringLiteral("items"), bItems},
     });
   }
 
-  int idx = 0;
-  for (const auto &w : windows) {
-    if (!m_selectedBrowserId.empty() && w.browserId != m_selectedBrowserId) continue;
-    ++idx;
-    QString title = (w.windowType == "popup") ? tr("Popup #%1").arg(idx) : tr("Window %1").arg(idx);
-    if (w.focused) title += tr(" (Active)");
-    if (w.activeTabTitle && !w.activeTabTitle->empty()) {
-      QString tabHint = QString::fromStdString(*w.activeTabTitle);
-      if (tabHint.size() > 24) tabHint = tabHint.left(22) + QStringLiteral("…");
-      title += QStringLiteral(": %1").arg(tabHint);
-    }
-    items.push_back(QVariantMap{
-        {QStringLiteral("id"),
-         QStringLiteral("window:%1:%2").arg(QString::fromStdString(w.browserId)).arg(w.id)},
-        {QStringLiteral("displayName"), title},
-    });
-  }
+  m_scopeFilterModel.setSections(sections);
 
-  m_scopeFilterModel.setItems(items);
-
-  if (m_selectedWindowId) {
-    const std::string bId = m_selectedWindowBrowserId.value_or(
-        m_selectedBrowserId.empty() ? effectiveBrowserId() : m_selectedBrowserId);
+  if (m_selectedBrowserId.empty()) {
+    m_currentScopeId = ALL_BROWSERS_SCOPE.toString();
+  } else if (m_selectedWindowId) {
     m_currentScopeId =
-        QStringLiteral("window:%1:%2").arg(QString::fromStdString(bId)).arg(*m_selectedWindowId);
-  } else if (!m_selectedBrowserId.empty() && browsers.size() > 1) {
-    m_currentScopeId = QStringLiteral("browser:%1").arg(QString::fromStdString(m_selectedBrowserId));
+        QStringLiteral("window:%1:%2").arg(QString::fromStdString(m_selectedBrowserId)).arg(*m_selectedWindowId);
   } else {
-    m_currentScopeId = (browsers.size() > 1 || !allowAllWindows) ? ALL_BROWSERS_SCOPE.toString()
-                                                                 : ALL_WINDOWS_SCOPE.toString();
+    m_currentScopeId = QStringLiteral("browser:%1:all").arg(QString::fromStdString(m_selectedBrowserId));
   }
 
   emit scopeChanged();
@@ -672,8 +768,9 @@ HubNavCallbacks BrowserTabsViewHost::makeHubCallbacks() const {
   auto *self = const_cast<BrowserTabsViewHost *>(this);
 
   return HubNavCallbacks{
+      .activeBrowserId = m_selectedBrowserId,
       .canCycleBrowser = browsers.size() > 1,
-      .canCycleWindow = !service->windows().empty(),
+      .canCycleWindow = targets.size() > 1,
       .canToggleCollapse = true,
       .groupsCollapsed = m_collapseGroups,
       .canToggleSearchMode = true,

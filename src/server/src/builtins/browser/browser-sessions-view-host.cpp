@@ -214,7 +214,16 @@ BrowserReadingListSection::buildActionPanel(const BrowserReadingListItem &item) 
   return panel;
 }
 
+BrowserSessionsViewHost::BrowserSessionsViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
 QUrl BrowserSessionsViewHost::qmlComponentUrl() const { return qml::componentUrl(u"BrowserSessionsView"); }
+
+QString BrowserSessionsViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("Recently Closed & Reading List"),
+      context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
 
 QVariantMap BrowserSessionsViewHost::qmlProperties() {
   return {{QStringLiteral("host"), QVariant::fromValue(this)}};
@@ -226,7 +235,7 @@ void BrowserSessionsViewHost::initialize() {
 
   model()->addSource(&m_sessionsSection);
   model()->addSource(&m_readingListSection);
-  setSearchPlaceholderText(tr("Search recently closed tabs, windows, and reading list..."));
+  updateHeaderAndTitle();
 
   auto *browser = context()->services->browserExtension();
   connect(browser, &BrowserExtensionService::sessionsChanged, this, &BrowserSessionsViewHost::reload);
@@ -237,15 +246,48 @@ void BrowserSessionsViewHost::initialize() {
 
 void BrowserSessionsViewHost::loadInitialData() { handleBrowsersChanged(); }
 
+bool BrowserSessionsViewHost::inputFilter(QKeyEvent *event) {
+  if (vicinae::browser_ui::handleCycleBrowserKeyPress(
+          event, context() ? context()->services->browserExtension() : nullptr,
+          [this]() { cycleBrowser(); })) {
+    return true;
+  }
+  return ListViewHost::inputFilter(event);
+}
+
+void BrowserSessionsViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() { handleBrowsersChanged(); });
+}
+
+void BrowserSessionsViewHost::updateHeaderAndTitle() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  setNavigationTitle(vicinae::browser_ui::scopedViewTitle(tr("Recently Closed & Reading List"), service,
+                                                          m_browserFilter));
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      setSearchPlaceholderText(
+          tr("Search %1 recently closed tabs, windows, and reading list...")
+              .arg(QString::fromStdString(b->name)));
+      return;
+    }
+  }
+  setSearchPlaceholderText(tr("Search recently closed tabs, windows, and reading list..."));
+}
+
 void BrowserSessionsViewHost::handleBrowsersChanged() {
   auto *service = context()->services->browserExtension();
-  const auto access = service->permissionAccess(BrowserExtensionService::SESSIONS_PERMISSION);
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !service->browsers().empty()) {
+    m_browserFilter.clear();
+  }
+  updateHeaderAndTitle();
+  const auto access = service->permissionAccess(BrowserExtensionService::SESSIONS_PERMISSION, m_browserFilter);
   if (access != m_access) {
     m_access = access;
     emit accessChanged();
   }
   if (m_access == Access::Granted) service->fetchSessions();
-  if (service->permissionAccess(BrowserExtensionService::READING_LIST_PERMISSION) == Access::Granted) {
+  if (service->permissionAccess(BrowserExtensionService::READING_LIST_PERMISSION, m_browserFilter) ==
+      Access::Granted) {
     service->fetchReadingList();
   }
   reload();
@@ -253,17 +295,17 @@ void BrowserSessionsViewHost::handleBrowsersChanged() {
 
 void BrowserSessionsViewHost::reload() {
   const auto *service = context()->services->browserExtension();
-  setLoading(service->isFetchingSessions() || service->isFetchingReadingList());
+  setLoading(service->isFetchingSessions(m_browserFilter) ||
+             service->isFetchingReadingList(m_browserFilter));
 
-  if (m_access != Access::Granted) {
-    m_sessionsSection.setItems({});
-  } else {
-    m_sessionsSection.setItems(service->sessions());
-  }
+  const auto sessions =
+      (m_access != Access::Granted) ? std::vector<BrowserSessionEntry>{} : service->sessions(m_browserFilter);
+  m_sessionsSection.setItems(sessions);
 
-  m_readingListSection.setItems(service->readingList());
+  const auto rl = service->readingList(m_browserFilter);
+  m_readingListSection.setItems(rl);
 
-  if ((m_access != Access::Granted || service->sessions().empty()) && service->readingList().empty()) {
+  if (sessions.empty() && rl.empty()) {
     if (auto panel = emptyActionPanel()) {
       setActions(std::move(panel));
     } else {
@@ -290,41 +332,44 @@ ImageUrl BrowserSessionsViewHost::emptyIcon() const {
 
 std::unique_ptr<ActionPanelState> BrowserSessionsViewHost::emptyActionPanel() {
   auto panel = vicinae::browser_ui::buildPermissionEmptyActions(
-      context(), m_access, BrowserExtensionService::SESSIONS_PERMISSION);
+      context(), m_access, BrowserExtensionService::SESSIONS_PERMISSION, m_browserFilter);
   auto *service = context() ? context()->services->browserExtension() : nullptr;
   if (!service) return panel;
 
-  if (service->permissionAccess(BrowserExtensionService::READING_LIST_PERMISSION) != Access::NeedsPermission) {
-    return panel;
+  if (service->permissionAccess(BrowserExtensionService::READING_LIST_PERMISSION, m_browserFilter) ==
+      Access::NeedsPermission) {
+    if (!panel) panel = std::make_unique<ListActionPanelState>();
+    auto *sec = panel->createSection();
+    bool first = (m_access == Access::Granted);
+    for (const auto &browser : service->browsers()) {
+      if (!m_browserFilter.empty() && browser.id != m_browserFilter) continue;
+      if (!browser.canRequestPermission(BrowserExtensionService::READING_LIST_PERMISSION) ||
+          browser.hasPermission(BrowserExtensionService::READING_LIST_PERMISSION)) {
+        continue;
+      }
+      auto *allow = new StaticAction(
+          tr("Allow Reading List in %1").arg(QString::fromStdString(browser.name)), BuiltinIcon::Book,
+          [id = browser.id](ApplicationContext *appCtx) {
+            appCtx->services->browserExtension()
+                ->requestPermission(id, BrowserExtensionService::READING_LIST_PERMISSION)
+                .then(appCtx->navigation.get(), [appCtx](const std::expected<void, std::string> &result) {
+                  if (!result) {
+                    appCtx->services->toastService()->failure(
+                        tr("Failed to request access: %1").arg(QString::fromStdString(result.error())));
+                    return;
+                  }
+                  appCtx->navigation->showHud(tr("Check your browser to allow access"));
+                });
+          });
+      if (first) {
+        first = false;
+        allow->setShortcut(Keyboard::Shortcut::enter());
+      }
+      sec->addAction(allow);
+    }
   }
 
   if (!panel) panel = std::make_unique<ListActionPanelState>();
-  auto *sec = panel->createSection();
-  bool first = (m_access == Access::Granted);
-  for (const auto &browser : service->browsers()) {
-    if (!browser.canRequestPermission(BrowserExtensionService::READING_LIST_PERMISSION) ||
-        browser.hasPermission(BrowserExtensionService::READING_LIST_PERMISSION)) {
-      continue;
-    }
-    auto *allow = new StaticAction(
-        tr("Allow Reading List in %1").arg(QString::fromStdString(browser.name)), BuiltinIcon::Book,
-        [id = browser.id](ApplicationContext *appCtx) {
-          appCtx->services->browserExtension()
-              ->requestPermission(id, BrowserExtensionService::READING_LIST_PERMISSION)
-              .then(appCtx->navigation.get(), [appCtx](const std::expected<void, std::string> &result) {
-                if (!result) {
-                  appCtx->services->toastService()->failure(
-                      tr("Failed to request access: %1").arg(QString::fromStdString(result.error())));
-                  return;
-                }
-                appCtx->navigation->showHud(tr("Check your browser to allow access"));
-              });
-        });
-    if (first) {
-      first = false;
-      allow->setShortcut(Keyboard::Shortcut::enter());
-    }
-    sec->addAction(allow);
-  }
+  vicinae::browser_ui::addCycleBrowserAction(panel.get(), service, [this]() { cycleBrowser(); });
   return panel;
 }

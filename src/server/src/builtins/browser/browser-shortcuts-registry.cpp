@@ -27,7 +27,7 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::TabFocus, "tab.focus", "Switch to Tab", G::TabsRow, PM::TabCommon, BuiltinIcon::ArrowRight,
        Keyboard::Shortcut::enter()},
       {Id::TabClose, "tab.close", "Close Tab", G::TabsRow, PM::TabCommon, BuiltinIcon::Trash,
-       key(Qt::Key_Return, Qt::ShiftModifier)},
+       key(Qt::Key_Return, Qt::ControlModifier)},
       {Id::TabFocusPopup, "tab.focus_popup", "Focus in Popup / Re-Attach", G::TabsRow, PM::TabCommon,
        BuiltinIcon::FloatingWindow, key(Qt::Key_O, Qt::ControlModifier)},
       {Id::TabPin, "tab.pin", "Pin / Unpin Tab", G::TabsRow, PM::TabCommon, BuiltinIcon::Tack,
@@ -47,11 +47,11 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::TabCreateGroup, "tab.create_group", "Create Group / Group Tab...", G::TabsRow, PM::TabCommon,
        BuiltinIcon::NewFolder, key(Qt::Key_G, Qt::ControlModifier)},
       {Id::TabMoveToGroup, "tab.move_group", "Move to Group...", G::TabsRow, PM::TabCommon, BuiltinIcon::Folder,
-       key(Qt::Key_Z, Qt::ShiftModifier)},
+       key(Qt::Key_W, Qt::ControlModifier)},
       {Id::TabMoveToWindow, "tab.move_window", "Move to Window...", G::TabsRow, PM::TabCommon,
        BuiltinIcon::AppWindow, Keyboard::Shortcut{}},
       {Id::TabSaveBookmark, "tab.save_bookmark", "Add to Bookmark Folder...", G::TabsRow, PM::TabCommon,
-       BuiltinIcon::Bookmark, key(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier)},
+       BuiltinIcon::Bookmark, key(Qt::Key_1, Qt::ShiftModifier)},
       {Id::TabCopyUrl, "tab.copy_url", "Copy URL", G::TabsRow, PM::TabCommon, BuiltinIcon::CopyClipboard,
        key(Qt::Key_C, Qt::ShiftModifier)},
       {Id::TabCopyRawUrl, "tab.copy_raw_url", "Copy Raw URL", G::TabsRow, PM::TabCommon,
@@ -99,7 +99,7 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::GroupEdit, "group.edit", "Edit Group Name & Color...", G::CollapsedGroups, PM::CollapsedGroup,
        BuiltinIcon::Pencil, key(Qt::Key_E, Qt::ControlModifier)},
       {Id::GroupUngroupAll, "group.ungroup_all", "Ungroup All Tabs", G::CollapsedGroups, PM::CollapsedGroup,
-       BuiltinIcon::Tag, key(Qt::Key_Z, Qt::ShiftModifier)},
+       BuiltinIcon::Tag, key(Qt::Key_W, Qt::ControlModifier)},
       {Id::GroupCloseAll, "group.close_all", "Close All Tabs in Group", G::CollapsedGroups,
        PM::CollapsedGroup, BuiltinIcon::Trash, key(Qt::Key_X, Qt::ControlModifier)},
 
@@ -115,13 +115,13 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::HubToggleCollapse, "hub.toggle_collapse", "Collapse / Expand Tab Groups", G::HubNavigation,
        PM::HubNavShared, BuiltinIcon::Layers, key(Qt::Key_A, Qt::ShiftModifier)},
       {Id::HubOpenHistory, "hub.open_history", "Open Browser History", G::HubNavigation, PM::HubNavShared,
-       BuiltinIcon::Clock, key(Qt::Key_Space, Qt::ControlModifier)},
+       BuiltinIcon::Clock, key(Qt::Key_Space, Qt::ControlModifier | Qt::ShiftModifier)},
       {Id::HubOpenBookmarks, "hub.open_bookmarks", "Open Bookmarks", G::HubNavigation, PM::HubNavShared,
        BuiltinIcon::Book, key(Qt::Key_Space, Qt::ShiftModifier)},
       {Id::HubOpenDownloads, "hub.open_downloads", "Open Downloads", G::HubNavigation, PM::HubNavShared,
        BuiltinIcon::Download, key(Qt::Key_Tab, Qt::ShiftModifier)},
       {Id::HubOpenSessions, "hub.open_sessions", "Open Recently Closed & Reading List", G::HubNavigation,
-       PM::HubNavShared, BuiltinIcon::RotateAntiClockwise, key(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier)},
+       PM::HubNavShared, BuiltinIcon::RotateAntiClockwise, key(Qt::Key_Space, Qt::ControlModifier)},
       {Id::HubOpenWindowsOverview, "hub.open_windows", "Windows Overview...", G::HubNavigation,
        PM::HubNavShared, BuiltinIcon::AppWindow, Keyboard::Shortcut{}},
       {Id::HubOpenMediaOverview, "hub.open_media", "Media Controls Overview...", G::HubNavigation,
@@ -131,11 +131,11 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::WebOpenNewTab, "web.open_new_tab", "Open in New Tab", G::WebSearch, PM::WebSearch,
        BuiltinIcon::Globe01, Keyboard::Shortcut::enter()},
       {Id::WebOpenCurrentTab, "web.open_current_tab", "Open in Current Active Tab", G::WebSearch,
-       PM::WebSearch, BuiltinIcon::ArrowRight, key(Qt::Key_Return, Qt::ShiftModifier)},
+       PM::WebSearch, BuiltinIcon::ArrowRight, key(Qt::Key_Return, Qt::ControlModifier)},
       {Id::WebOpenFocusPopup, "web.open_focus_popup", "Open in Focus Window", G::WebSearch, PM::WebSearch,
        BuiltinIcon::FloatingWindow, key(Qt::Key_O, Qt::ControlModifier)},
       {Id::WebOpenBackground, "web.open_background", "Open in Background", G::WebSearch, PM::WebSearch,
-       BuiltinIcon::AppWindowSidebarLeft, key(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier)},
+       BuiltinIcon::AppWindowSidebarLeft, key(Qt::Key_Backslash)},
       {Id::WebSearchBrowserDefault, "web.search_default_engine", "Search with Browser Default Engine",
        G::WebSearch, PM::WebSearch, BuiltinIcon::MagnifyingGlass, Keyboard::Shortcut{}},
       {Id::WebUseAsQuery, "web.use_as_query", "Use as Search Query", G::WebSearch, PM::WebSearch,
@@ -173,8 +173,7 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::BookmarksOpenCurrentTab, "bookmarks.open_current", "Open in Current Active Tab", G::Bookmarks,
        PM::BookmarksItem, BuiltinIcon::ArrowRight, key(Qt::Key_Return, Qt::ShiftModifier)},
       {Id::BookmarksOpenBackground, "bookmarks.open_bg", "Open in Background", G::Bookmarks,
-       PM::BookmarksItem, BuiltinIcon::AppWindowSidebarLeft,
-       key(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier)},
+       PM::BookmarksItem, BuiltinIcon::AppWindowSidebarLeft, key(Qt::Key_Backslash)},
       {Id::BookmarksOpenPopup, "bookmarks.open_popup", "Open in Focus Popup Window", G::Bookmarks,
        PM::BookmarksItem, BuiltinIcon::FloatingWindow, key(Qt::Key_O, Qt::ControlModifier)},
       {Id::BookmarksToggleDetail, "bookmarks.toggle_detail", "Show / Hide Details", G::Bookmarks,
@@ -193,7 +192,7 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::BookmarksConvertShortcut, "bookmarks.convert_shortcut", "Convert to Shortcut", G::Bookmarks,
        PM::BookmarksItem, BuiltinIcon::ArrowsContract, Keyboard::Shortcut{}},
       {Id::BookmarksDelete, "bookmarks.delete", "Delete Bookmark / Folder", G::Bookmarks, PM::Bookmarks,
-       BuiltinIcon::Trash, key(Qt::Key_X, Qt::ControlModifier | Qt::ShiftModifier)},
+       BuiltinIcon::Trash, key(Qt::Key_X, Qt::ControlModifier)},
 
       // History
       {Id::HistoryOpenNewTab, "history.open_new_tab", "Open in New Tab", G::History, PM::History,
@@ -201,7 +200,7 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
       {Id::HistoryOpenCurrentTab, "history.open_current", "Open in Current Active Tab", G::History,
        PM::History, BuiltinIcon::ArrowRight, key(Qt::Key_Return, Qt::ShiftModifier)},
       {Id::HistoryOpenBackground, "history.open_bg", "Open in Background", G::History, PM::History,
-       BuiltinIcon::AppWindowSidebarLeft, key(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier)},
+       BuiltinIcon::AppWindowSidebarLeft, key(Qt::Key_Backslash)},
       {Id::HistoryOpenPopup, "history.open_popup", "Open in Focus Popup Window", G::History, PM::History,
        BuiltinIcon::FloatingWindow, key(Qt::Key_O, Qt::ControlModifier)},
       {Id::HistoryToggleDetail, "history.toggle_detail", "Show / Hide Details", G::History, PM::History,
@@ -344,19 +343,21 @@ bool BrowserShortcutsRegistry::reload() {
   const auto doc = QJsonDocument::fromJson(file.readAll());
   if (!doc.isObject()) return false;
 
+  const auto &defs = defsTable();
   const auto obj = doc.object();
   for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
     const auto id = findByKey(it.key());
     if (!id) continue;
     if (!it.value().isString()) continue;
     const QString raw = it.value().toString().trimmed();
+    const auto defSc = normalizeShortcut(defs[static_cast<size_t>(*id)].defaultShortcut);
     auto &slot = m_slots[static_cast<size_t>(*id)];
     if (raw.isEmpty()) {
-      slot.overridden = true;
       slot.shortcut.reset();
+      slot.overridden = defSc.has_value();
     } else if (const auto parsed = Keyboard::Shortcut::fromString(raw); parsed.isValid()) {
-      slot.overridden = true;
       slot.shortcut = parsed;
+      slot.overridden = (!defSc || *defSc != parsed);
     }
   }
   return true;

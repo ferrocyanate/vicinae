@@ -90,6 +90,9 @@ struct BrowserInitRequest {
   optionalPermissions?: string[];
   // absent on extensions predating the browser* client methods, which are no longer supported
   protocolVersion?: int;
+  // native host metadata for accurate Chromium fork identification & compositor PID matching
+  executableHint?: string;
+  hostPid?: int;
 };
 
 struct BrowserTabInfo {

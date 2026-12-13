@@ -12,17 +12,68 @@ using namespace vicinae::browser;
 
 namespace {
 
-bool matchesBrowserWmClass(const QString &wmClass, const std::string &browserName) {
+std::string classifyWmClassFamily(const QString &wmClass) {
   const QString lower = wmClass.toLower();
-  static const std::initializer_list<const char *> chromiumClasses = {
-      "chrome", "chromium", "brave", "vivaldi", "opera", "thorium", "helium", "msedge", "edge",
-  };
-  for (const char *token : chromiumClasses) {
-    if (lower.contains(token)) return true;
+  if (lower.contains(QLatin1String("helium"))) return "helium";
+  if (lower.contains(QLatin1String("brave"))) return "brave";
+  if (lower.contains(QLatin1String("vivaldi"))) return "vivaldi";
+  if (lower.contains(QLatin1String("thorium"))) return "thorium";
+  if (lower.contains(QLatin1String("msedge")) || lower.contains(QLatin1String("microsoft-edge")) ||
+      lower.contains(QLatin1String("edge"))) {
+    return "edge";
   }
-  const QString bName = QString::fromStdString(browserName).toLower();
-  const auto firstWord = bName.section(' ', 0, 0);
-  return !firstWord.isEmpty() && lower.contains(firstWord);
+  if (lower.contains(QLatin1String("opera"))) return "opera";
+  if (lower.contains(QLatin1String("google-chrome"))) return "chrome";
+  if (lower.contains(QLatin1String("chromium"))) return "chromium";
+  if (lower.contains(QLatin1String("chrome"))) return "chrome";
+  if (lower.contains(QLatin1String("zen"))) return "zen";
+  if (lower.contains(QLatin1String("librewolf"))) return "librewolf";
+  if (lower.contains(QLatin1String("floorp"))) return "floorp";
+  if (lower.contains(QLatin1String("waterfox"))) return "waterfox";
+  if (lower.contains(QLatin1String("firefox"))) return "firefox";
+  return {};
+}
+
+std::string classifyBrowserFamily(const BrowserExtensionService::BrowserInfo &browser) {
+  if (browser.executableHint && !browser.executableHint->empty()) {
+    const QString hint = QString::fromStdString(*browser.executableHint).toLower();
+    if (const auto fam = classifyWmClassFamily(hint); !fam.empty()) return fam;
+    return hint.toStdString();
+  }
+  const QString bName = QString::fromStdString(browser.name).toLower();
+  if (const auto fam = classifyWmClassFamily(bName); !fam.empty()) return fam;
+  return bName.section(u' ', 0, 0).toStdString();
+}
+
+int scoreCompositorWindowMatch(const AbstractWindowManager::AbstractWindow &win,
+                               const BrowserExtensionService::BrowserInfo &browser,
+                               const std::string &browserFamily, const QString &titleHint) {
+  const auto winPid = win.pid();
+  const bool pidMatch = (winPid && browser.hostPid && *browser.hostPid > 1 && *winPid == *browser.hostPid);
+
+  const QString wmLower = win.wmClass().toLower();
+  const std::string winFamily = classifyWmClassFamily(win.wmClass());
+
+  bool familyMatch = false;
+  if (!winFamily.empty() && !browserFamily.empty()) {
+    familyMatch = (winFamily == browserFamily);
+  } else {
+    const QString bName = QString::fromStdString(browser.name).toLower();
+    const QString firstWord = bName.section(u' ', 0, 0);
+    familyMatch = !firstWord.isEmpty() && wmLower.contains(firstWord);
+  }
+
+  // If both PID and known families are present and disagree, never cross-match a different browser!
+  if (!pidMatch && !familyMatch) return -1;
+  if (!pidMatch && winPid && browser.hostPid && *winPid != *browser.hostPid && !winFamily.empty() &&
+      winFamily != browserFamily) {
+    return -1;
+  }
+
+  int score = pidMatch ? 10 : 0;
+  if (familyMatch) score += 5;
+  if (!titleHint.isEmpty() && win.title().contains(titleHint, Qt::CaseInsensitive)) score += 20;
+  return score;
 }
 
 const AbstractWindowManager::AbstractWindow *
@@ -32,14 +83,23 @@ findCompositorWindow(WindowManager *wm, const BrowserExtensionService::BrowserIn
 
   const auto &wins = wm->listWindows();
   const QString hint = QString::fromStdString(titleHint);
-  const AbstractWindowManager::AbstractWindow *fallback = nullptr;
+  const std::string family = classifyBrowserFamily(browser);
+
+  const AbstractWindowManager::AbstractWindow *best = nullptr;
+  int bestScore = -1;
 
   for (const auto &win : wins) {
-    if (!matchesBrowserWmClass(win->wmClass(), browser.name)) continue;
-    if (!fallback) fallback = win.get();
-    if (!hint.isEmpty() && win->title().contains(hint, Qt::CaseInsensitive)) { return win.get(); }
+    const int score = scoreCompositorWindowMatch(*win, browser, family, hint);
+    if (score > bestScore) {
+      bestScore = score;
+      best = win.get();
+    }
   }
-  return fallback;
+  return best;
+}
+
+bool browserMatchesFilter(std::string_view candidateId, std::string_view filterId) {
+  return filterId.empty() || candidateId == filterId;
 }
 
 } // namespace
@@ -127,6 +187,12 @@ BrowserExtensionService::BrowserExtensionService(WindowManager *windowManager,
   if (localStatePath.empty()) { localStatePath = Omnicast::dataDir() / "browser" / "local-state.json"; }
   m_localState = std::make_unique<BrowserLocalStateStore>(std::move(localStatePath));
 
+  if (m_windowManager) {
+    connect(m_windowManager, &WindowManager::focusChanged, this,
+            &BrowserExtensionService::updateFocusedBrowserFromCompositor);
+    updateFocusedBrowserFromCompositor();
+  }
+
   m_bookmarksEviction.setSingleShot(true);
   m_bookmarksEviction.setInterval(BOOKMARKS_CACHE_TTL);
   connect(&m_bookmarksEviction, &QTimer::timeout, this, [this]() {
@@ -193,10 +259,45 @@ const BrowserExtensionService::BrowserTab *BrowserExtensionService::findActiveTa
   return nullptr;
 }
 
+void BrowserExtensionService::updateFocusedBrowserFromCompositor() {
+  if (!m_windowManager || !m_windowManager->provider()) return;
+  const auto win = m_windowManager->getFocusedWindow();
+  if (!win) return;
+
+  const QString title = win->title();
+  const BrowserInfo *best = nullptr;
+  int bestScore = -1;
+  for (const auto &b : m_browsers) {
+    const int score = scoreCompositorWindowMatch(*win, b, classifyBrowserFamily(b), title);
+    if (score > bestScore) {
+      bestScore = score;
+      best = &b;
+    }
+  }
+  if (best && bestScore >= 0) { m_lastFocusedBrowserId = best->id; }
+}
+
 std::optional<std::string> BrowserExtensionService::preferredBrowserId() const {
+  if (m_windowManager && m_windowManager->provider()) {
+    if (const auto win = m_windowManager->getFocusedWindow()) {
+      const QString title = win->title();
+      const BrowserInfo *best = nullptr;
+      int bestScore = -1;
+      for (const auto &b : m_browsers) {
+        const int score = scoreCompositorWindowMatch(*win, b, classifyBrowserFamily(b), title);
+        if (score > bestScore) {
+          bestScore = score;
+          best = &b;
+        }
+      }
+      if (best && bestScore >= 0) return best->id;
+    }
+  }
+
   for (const auto &b : m_browsers) {
     if (std::ranges::any_of(b.windows, [](const BrowserWindow &w) { return w.focused; })) { return b.id; }
   }
+  if (!m_lastFocusedBrowserId.empty() && browser(m_lastFocusedBrowserId)) { return m_lastFocusedBrowserId; }
   if (!m_browsers.empty()) return m_browsers.front().id;
   return std::nullopt;
 }
@@ -236,7 +337,14 @@ const BrowserExtensionService::BrowserInfo *BrowserExtensionService::browser(std
 }
 
 BrowserExtensionService::PermissionAccess
-BrowserExtensionService::permissionAccess(std::string_view permission) const {
+BrowserExtensionService::permissionAccess(std::string_view permission, std::string_view browserId) const {
+  if (!browserId.empty()) {
+    const auto *b = browser(browserId);
+    if (!b) return PermissionAccess::NoBrowser;
+    if (b->hasPermission(permission)) return PermissionAccess::Granted;
+    if (b->canRequestPermission(permission)) return PermissionAccess::NeedsPermission;
+    return PermissionAccess::NeedsUpdate;
+  }
   if (m_browsers.empty()) return PermissionAccess::NoBrowser;
   if (std::ranges::any_of(m_browsers, [&](auto &&b) { return b.hasPermission(permission); }))
     return PermissionAccess::Granted;
@@ -247,12 +355,14 @@ BrowserExtensionService::permissionAccess(std::string_view permission) const {
 
 void BrowserExtensionService::registerBrowser(BrowserInfo info) {
   resolveCustomTitles(info);
+  const std::string registeredId = info.id;
   if (auto it = findById(info.id); it != m_browsers.end()) {
     auto previousPeer = std::move(it->peer);
     *it = std::move(info);
   } else {
     m_browsers.emplace_back(std::move(info));
   }
+  if (m_lastFocusedBrowserId.empty()) m_lastFocusedBrowserId = registeredId;
   emit browsersChanged();
 }
 
@@ -260,6 +370,7 @@ void BrowserExtensionService::unregisterBrowser(const std::string &id) {
   if (auto it = findById(id); it != m_browsers.end()) {
     auto peer = std::move(it->peer);
     m_browsers.erase(it);
+    if (m_lastFocusedBrowserId == id) m_lastFocusedBrowserId.clear();
     emit tabsChanged();
     emit windowsChanged();
     emit tabGroupsChanged();
@@ -365,6 +476,9 @@ void BrowserExtensionService::setWindows(const std::string &id,
                     return w;
                   }) |
                   std::ranges::to<std::vector>();
+    if (std::ranges::any_of(it->windows, [](const BrowserWindow &w) { return w.focused; })) {
+      m_lastFocusedBrowserId = id;
+    }
     emit windowsChanged();
   }
 }
@@ -473,17 +587,32 @@ BrowserExtensionService::Future<void> BrowserExtensionService::focusTab(const st
   if (it == m_browsers.end()) return Void::fail("No such browser");
   if (it->isOutdated()) return Void::fail(OUTDATED_EXTENSION_ERROR);
 
-  std::string titleHint;
+  m_lastFocusedBrowserId = browserId;
+
+  std::string postTitleHint;
+  std::string preTitleHint;
   if (auto tabIt = std::ranges::find_if(it->tabs, [&](const BrowserTab &t) { return t.id == tabId; });
       tabIt != it->tabs.end()) {
-    titleHint = tabIt->title;
+    postTitleHint = tabIt->title;
     if (!tabIt->url.empty()) m_localState->recordVisit(tabIt->url);
+    if (auto wIt = std::ranges::find_if(it->windows,
+                                        [&](const BrowserWindow &w) { return w.id == tabIt->windowId; });
+        wIt != it->windows.end() && wIt->activeTabTitle && !wIt->activeTabTitle->empty()) {
+      preTitleHint = *wIt->activeTabTitle;
+    }
   }
+  if (preTitleHint.empty()) preTitleHint = postTitleHint;
 
-  const auto *bPtr = &(*it);
+  focusCompositorBrowserWindow(*it, preTitleHint);
   auto fut = it->peer->focusTab(tabId);
-  focusCompositorBrowserWindow(*bPtr, titleHint);
-  return fut;
+  return fut.then(this, [this, browserId, postTitleHint](Void::Type res) {
+    if (res) {
+      if (auto bIt = findById(browserId); bIt != m_browsers.end()) {
+        focusCompositorBrowserWindow(*bIt, postTitleHint);
+      }
+    }
+    return res;
+  });
 }
 
 BrowserExtensionService::Future<void> BrowserExtensionService::activateTabOnly(const std::string &browserId,
@@ -588,7 +717,18 @@ BrowserExtensionService::createTab(const std::string &browserId, const std::stri
   if (it == m_browsers.end()) return ipc_gen::Result<ipc_gen::BrowserTabInfo>::fail("No such browser");
   if (!it->supportsV3()) return ipc_gen::Result<ipc_gen::BrowserTabInfo>::fail(OUTDATED_EXTENSION_ERROR);
   m_localState->recordVisit(url);
-  if (active.value_or(true)) focusCompositorBrowserWindow(*it);
+  if (active.value_or(true)) {
+    m_lastFocusedBrowserId = browserId;
+    std::string hint;
+    if (windowId) {
+      if (auto wIt = std::ranges::find_if(it->windows,
+                                          [&](const BrowserWindow &w) { return w.id == *windowId; });
+          wIt != it->windows.end() && wIt->activeTabTitle) {
+        hint = *wIt->activeTabTitle;
+      }
+    }
+    focusCompositorBrowserWindow(*it, hint);
+  }
   return it->peer->createTab(url, windowId, active);
 }
 
@@ -740,8 +880,11 @@ BrowserExtensionService::Future<void> BrowserExtensionService::moveTabGroup(cons
   return it->peer->moveTabGroup(groupId, windowId, index);
 }
 
-std::vector<BrowserExtensionService::BrowserBookmark> BrowserExtensionService::bookmarks() const {
-  return m_browsers | std::views::filter([](auto &&b) { return b.bookmarks.has_value(); }) |
+std::vector<BrowserExtensionService::BrowserBookmark>
+BrowserExtensionService::bookmarks(std::string_view browserId) const {
+  return m_browsers |
+         std::views::filter(
+             [&](auto &&b) { return browserMatchesFilter(b.id, browserId) && b.bookmarks.has_value(); }) |
          std::views::transform([](auto &&b) { return *b.bookmarks; }) | std::views::join |
          std::ranges::to<std::vector>();
 }
@@ -759,8 +902,10 @@ void BrowserExtensionService::fetchBookmarks() {
   }
 }
 
-bool BrowserExtensionService::isFetchingBookmarks() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingBookmarksRequest.has_value(); });
+bool BrowserExtensionService::isFetchingBookmarks(std::string_view browserId) const {
+  return std::ranges::any_of(m_browsers, [&](auto &&b) {
+    return browserMatchesFilter(b.id, browserId) && b.pendingBookmarksRequest.has_value();
+  });
 }
 
 BrowserExtensionService::Future<ipc_gen::BrowserBookmarkInfo>
@@ -771,9 +916,28 @@ BrowserExtensionService::createBookmark(const std::string &browserId,
   if (it == m_browsers.end()) return ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::fail("No such browser");
   if (!it->supportsV3()) return ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::fail(OUTDATED_EXTENSION_ERROR);
 
+  const std::string dedupKey =
+      std::format("{}|{}|{}|{}", browserId, parentId.value_or(""), url.value_or(""), url ? "" : title);
+  const int64_t nowMs = BrowserLocalStateStore::currentEpochMs();
+  std::erase_if(m_recentBookmarks,
+                [nowMs](const auto &kv) { return (nowMs - kv.second.timestampMs) > 1500; });
+
+  if (m_inFlightBookmarks.contains(dedupKey)) {
+    return ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::fail("Bookmark creation already in progress");
+  }
+  if (auto recentIt = m_recentBookmarks.find(dedupKey); recentIt != m_recentBookmarks.end()) {
+    return ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::ok(recentIt->second.bookmark);
+  }
+
+  m_inFlightBookmarks.insert(dedupKey);
   return it->peer->createBookmark(parentId, title, url)
-      .then(this, [this, browserId](ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::Type res) {
-        if (res) refetchBookmarks(browserId);
+      .then(this, [this, browserId, dedupKey](ipc_gen::Result<ipc_gen::BrowserBookmarkInfo>::Type res) {
+        m_inFlightBookmarks.erase(dedupKey);
+        if (res) {
+          m_recentBookmarks[dedupKey] =
+              RecentBookmarkResult{.timestampMs = BrowserLocalStateStore::currentEpochMs(), .bookmark = *res};
+          refetchBookmarks(browserId);
+        }
         return res;
       });
 }
@@ -823,8 +987,10 @@ BrowserExtensionService::removeBookmark(const BrowserBookmark &bookmark) {
       });
 }
 
-std::vector<BrowserExtensionService::BrowserHistoryItem> BrowserExtensionService::history() const {
-  auto items = m_browsers | std::views::transform([](auto &&b) { return b.history; }) | std::views::join |
+std::vector<BrowserExtensionService::BrowserHistoryItem>
+BrowserExtensionService::history(std::string_view browserId) const {
+  auto items = m_browsers | std::views::filter([&](auto &&b) { return browserMatchesFilter(b.id, browserId); }) |
+               std::views::transform([](auto &&b) { return b.history; }) | std::views::join |
                std::ranges::to<std::vector>();
   std::ranges::stable_sort(items, std::greater{}, &BrowserHistoryItem::lastVisitTime);
   return items;
@@ -845,12 +1011,15 @@ void BrowserExtensionService::searchHistory(const std::string &query) {
   }
 }
 
-bool BrowserExtensionService::isHistoryTruncated() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.historyTruncated; });
+bool BrowserExtensionService::isHistoryTruncated(std::string_view browserId) const {
+  return std::ranges::any_of(
+      m_browsers, [&](auto &&b) { return browserMatchesFilter(b.id, browserId) && b.historyTruncated; });
 }
 
-bool BrowserExtensionService::isFetchingHistory() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingHistoryRequest.has_value(); });
+bool BrowserExtensionService::isFetchingHistory(std::string_view browserId) const {
+  return std::ranges::any_of(m_browsers, [&](auto &&b) {
+    return browserMatchesFilter(b.id, browserId) && b.pendingHistoryRequest.has_value();
+  });
 }
 
 void BrowserExtensionService::clearHistoryResults() {
@@ -912,8 +1081,10 @@ BrowserExtensionService::clearHistoryRange(const std::string &browserId, double 
   });
 }
 
-std::vector<BrowserExtensionService::BrowserDownload> BrowserExtensionService::downloads() const {
-  auto items = m_browsers | std::views::transform([](auto &&b) { return b.downloads; }) | std::views::join |
+std::vector<BrowserExtensionService::BrowserDownload>
+BrowserExtensionService::downloads(std::string_view browserId) const {
+  auto items = m_browsers | std::views::filter([&](auto &&b) { return browserMatchesFilter(b.id, browserId); }) |
+               std::views::transform([](auto &&b) { return b.downloads; }) | std::views::join |
                std::ranges::to<std::vector>();
   std::ranges::stable_sort(items, std::greater{}, &BrowserDownload::id);
   return items;
@@ -982,8 +1153,10 @@ BrowserExtensionService::Future<void> BrowserExtensionService::showDownload(cons
   return it->peer->showDownload(item.id);
 }
 
-std::vector<BrowserExtensionService::BrowserSessionEntry> BrowserExtensionService::sessions() const {
-  auto items = m_browsers | std::views::transform([](auto &&b) { return b.sessions; }) | std::views::join |
+std::vector<BrowserExtensionService::BrowserSessionEntry>
+BrowserExtensionService::sessions(std::string_view browserId) const {
+  auto items = m_browsers | std::views::filter([&](auto &&b) { return browserMatchesFilter(b.id, browserId); }) |
+               std::views::transform([](auto &&b) { return b.sessions; }) | std::views::join |
                std::ranges::to<std::vector>();
   std::ranges::stable_sort(items, std::greater{}, &BrowserSessionEntry::lastModified);
   return items;
@@ -1001,8 +1174,10 @@ void BrowserExtensionService::fetchSessions() {
   }
 }
 
-bool BrowserExtensionService::isFetchingSessions() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingSessionsRequest.has_value(); });
+bool BrowserExtensionService::isFetchingSessions(std::string_view browserId) const {
+  return std::ranges::any_of(m_browsers, [&](auto &&b) {
+    return browserMatchesFilter(b.id, browserId) && b.pendingSessionsRequest.has_value();
+  });
 }
 
 BrowserExtensionService::Future<void>
@@ -1016,8 +1191,10 @@ BrowserExtensionService::restoreSession(const BrowserSessionEntry &entry) {
   });
 }
 
-std::vector<BrowserExtensionService::BrowserReadingListItem> BrowserExtensionService::readingList() const {
-  auto items = m_browsers | std::views::transform([](auto &&b) { return b.readingList; }) | std::views::join |
+std::vector<BrowserExtensionService::BrowserReadingListItem>
+BrowserExtensionService::readingList(std::string_view browserId) const {
+  auto items = m_browsers | std::views::filter([&](auto &&b) { return browserMatchesFilter(b.id, browserId); }) |
+               std::views::transform([](auto &&b) { return b.readingList; }) | std::views::join |
                std::ranges::to<std::vector>();
   std::ranges::stable_sort(items, std::greater{}, &BrowserReadingListItem::creationTime);
   return items;
@@ -1034,8 +1211,10 @@ void BrowserExtensionService::fetchReadingList() {
   }
 }
 
-bool BrowserExtensionService::isFetchingReadingList() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingReadingListRequest.has_value(); });
+bool BrowserExtensionService::isFetchingReadingList(std::string_view browserId) const {
+  return std::ranges::any_of(m_browsers, [&](auto &&b) {
+    return browserMatchesFilter(b.id, browserId) && b.pendingReadingListRequest.has_value();
+  });
 }
 
 BrowserExtensionService::Future<void>
@@ -1072,8 +1251,10 @@ BrowserExtensionService::removeReadingListEntry(const BrowserReadingListItem &it
   });
 }
 
-std::vector<BrowserExtensionService::BrowserMediaItem> BrowserExtensionService::mediaSessions() const {
-  auto items = m_browsers | std::views::transform([](auto &&b) { return b.media; }) | std::views::join |
+std::vector<BrowserExtensionService::BrowserMediaItem>
+BrowserExtensionService::mediaSessions(std::string_view browserId) const {
+  auto items = m_browsers | std::views::filter([&](auto &&b) { return browserMatchesFilter(b.id, browserId); }) |
+               std::views::transform([](auto &&b) { return b.media; }) | std::views::join |
                std::ranges::to<std::vector>();
   std::ranges::stable_sort(items, [](const BrowserMediaItem &a, const BrowserMediaItem &b) {
     if (a.paused != b.paused) return !a.paused;
@@ -1102,8 +1283,10 @@ void BrowserExtensionService::fetchMediaSessions() {
   }
 }
 
-bool BrowserExtensionService::isFetchingMediaSessions() const {
-  return std::ranges::any_of(m_browsers, [](auto &&b) { return b.pendingMediaRequest.has_value(); });
+bool BrowserExtensionService::isFetchingMediaSessions(std::string_view browserId) const {
+  return std::ranges::any_of(m_browsers, [&](auto &&b) {
+    return browserMatchesFilter(b.id, browserId) && b.pendingMediaRequest.has_value();
+  });
 }
 
 BrowserExtensionService::Future<void> BrowserExtensionService::controlMedia(const BrowserMediaItem &item,

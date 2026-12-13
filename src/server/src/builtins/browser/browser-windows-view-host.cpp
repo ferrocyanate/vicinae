@@ -1,4 +1,5 @@
 #include "builtins/browser/browser-windows-view-host.hpp"
+#include "builtins/browser/browser-hub-actions.hpp"
 #include "builtins/browser/browser-icons-ui.hpp"
 #include "builtins/browser/browser-permission-guard.hpp"
 #include "builtins/browser/browser-prompt-form-view-host.hpp"
@@ -249,13 +250,22 @@ BrowserTabGroupsSection::buildActionPanel(const BrowserTabGroupEntry &e) const {
   return panel;
 }
 
+BrowserWindowsViewHost::BrowserWindowsViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
+QString BrowserWindowsViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("Browser Windows & Groups"),
+      context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
+
 void BrowserWindowsViewHost::initialize() {
   BaseView::initialize();
   initModel();
 
   model()->addSource(&m_windowsSection);
   model()->addSource(&m_groupsSection);
-  setSearchPlaceholderText(tr("Manage browser windows and tab groups..."));
+  updateHeaderAndTitle();
 
   auto *browser = context()->services->browserExtension();
   connect(browser, &BrowserExtensionService::windowsChanged, this, &BrowserWindowsViewHost::reload);
@@ -266,9 +276,48 @@ void BrowserWindowsViewHost::initialize() {
 
 void BrowserWindowsViewHost::loadInitialData() { reload(); }
 
+bool BrowserWindowsViewHost::inputFilter(QKeyEvent *event) {
+  if (vicinae::browser_ui::handleCycleBrowserKeyPress(
+          event, context() ? context()->services->browserExtension() : nullptr,
+          [this]() { cycleBrowser(); })) {
+    return true;
+  }
+  return ListViewHost::inputFilter(event);
+}
+
+void BrowserWindowsViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() { reload(); });
+}
+
+void BrowserWindowsViewHost::updateHeaderAndTitle() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  setNavigationTitle(
+      vicinae::browser_ui::scopedViewTitle(tr("Browser Windows & Groups"), service, m_browserFilter));
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      setSearchPlaceholderText(
+          tr("Manage %1 windows and tab groups...").arg(QString::fromStdString(b->name)));
+      return;
+    }
+  }
+  setSearchPlaceholderText(tr("Manage browser windows and tab groups..."));
+}
+
+std::unique_ptr<ActionPanelState> BrowserWindowsViewHost::emptyActionPanel() {
+  auto panel = std::make_unique<ListActionPanelState>();
+  vicinae::browser_ui::addCycleBrowserAction(
+      panel.get(), context() ? context()->services->browserExtension() : nullptr,
+      [this]() { cycleBrowser(); });
+  return panel;
+}
+
 void BrowserWindowsViewHost::reload() {
   const auto *service = context()->services->browserExtension();
   const auto browsers = service->browsers();
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !browsers.empty()) {
+    m_browserFilter.clear();
+  }
+  updateHeaderAndTitle();
   const bool multi = browsers.size() > 1;
   const auto allTabs = service->tabs();
 
@@ -278,6 +327,7 @@ void BrowserWindowsViewHost::reload() {
 
   std::vector<BrowserWindowEntry> winEntries;
   for (const auto &w : service->windows()) {
+    if (!m_browserFilter.empty() && w.browserId != m_browserFilter) continue;
     int count = 0;
     for (const auto &t : allTabs) {
       if (t.browserId == w.browserId && t.windowId == w.id) ++count;
@@ -286,12 +336,13 @@ void BrowserWindowsViewHost::reload() {
         .window = w,
         .browserName = names[w.browserId],
         .tabCount = count,
-        .showBrowserBadge = multi,
+        .showBrowserBadge = multi && m_browserFilter.empty(),
     });
   }
 
   std::vector<BrowserTabGroupEntry> groupEntries;
   for (const auto &g : service->tabGroups()) {
+    if (!m_browserFilter.empty() && g.browserId != m_browserFilter) continue;
     int count = 0;
     std::optional<int> firstTab;
     for (const auto &t : allTabs) {
@@ -305,10 +356,11 @@ void BrowserWindowsViewHost::reload() {
         .browserName = names[g.browserId],
         .firstTabId = firstTab,
         .tabCount = count,
-        .showBrowserBadge = multi,
+        .showBrowserBadge = multi && m_browserFilter.empty(),
     });
   }
 
   m_windowsSection.setItems(std::move(winEntries));
   m_groupsSection.setItems(std::move(groupEntries));
+  if (winEntries.empty() && groupEntries.empty()) setActions(emptyActionPanel());
 }

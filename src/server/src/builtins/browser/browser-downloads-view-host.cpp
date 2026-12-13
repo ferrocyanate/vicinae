@@ -220,7 +220,15 @@ BrowserDownloadsSection::buildActionPanel(const BrowserDownload &item) const {
   return panel;
 }
 
+BrowserDownloadsViewHost::BrowserDownloadsViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
 QUrl BrowserDownloadsViewHost::qmlComponentUrl() const { return qml::componentUrl(u"BrowserDownloadsView"); }
+
+QString BrowserDownloadsViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("Downloads"), context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
 
 QVariantMap BrowserDownloadsViewHost::qmlProperties() {
   return {{QStringLiteral("host"), QVariant::fromValue(this)}};
@@ -231,7 +239,7 @@ void BrowserDownloadsViewHost::initialize() {
   initModel();
 
   model()->addSource(&m_section);
-  setSearchPlaceholderText(tr("Search downloads..."));
+  updateHeaderAndTitle();
 
   m_detailVisible = command()->storage().getItem(DETAIL_STORAGE_KEY.toString()).toBool(false);
   m_section.setDetailVisible(m_detailVisible);
@@ -249,9 +257,39 @@ void BrowserDownloadsViewHost::initialize() {
 
 void BrowserDownloadsViewHost::loadInitialData() { handleBrowsersChanged(); }
 
+bool BrowserDownloadsViewHost::inputFilter(QKeyEvent *event) {
+  if (vicinae::browser_ui::handleCycleBrowserKeyPress(
+          event, context() ? context()->services->browserExtension() : nullptr,
+          [this]() { cycleBrowser(); })) {
+    return true;
+  }
+  return ListViewHost::inputFilter(event);
+}
+
+void BrowserDownloadsViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() { handleBrowsersChanged(); });
+}
+
+void BrowserDownloadsViewHost::updateHeaderAndTitle() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  setNavigationTitle(vicinae::browser_ui::scopedViewTitle(tr("Downloads"), service, m_browserFilter));
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      setSearchPlaceholderText(tr("Search %1 downloads...").arg(QString::fromStdString(b->name)));
+      return;
+    }
+  }
+  setSearchPlaceholderText(tr("Search downloads..."));
+}
+
 void BrowserDownloadsViewHost::handleBrowsersChanged() {
-  if (const auto access = context()->services->browserExtension()->permissionAccess(
-          BrowserExtensionService::DOWNLOADS_PERMISSION);
+  const auto *service = context()->services->browserExtension();
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !service->browsers().empty()) {
+    m_browserFilter.clear();
+  }
+  updateHeaderAndTitle();
+  if (const auto access =
+          service->permissionAccess(BrowserExtensionService::DOWNLOADS_PERMISSION, m_browserFilter);
       access != m_access) {
     m_access = access;
     emit accessChanged();
@@ -266,7 +304,7 @@ void BrowserDownloadsViewHost::reload() {
     setActions(emptyActionPanel());
     return;
   }
-  m_section.setItems(context()->services->browserExtension()->downloads());
+  m_section.setItems(context()->services->browserExtension()->downloads(m_browserFilter));
 }
 
 void BrowserDownloadsViewHost::toggleDetail() {
@@ -321,6 +359,11 @@ ImageUrl BrowserDownloadsViewHost::emptyIcon() const {
 }
 
 std::unique_ptr<ActionPanelState> BrowserDownloadsViewHost::emptyActionPanel() {
-  return vicinae::browser_ui::buildPermissionEmptyActions(context(), m_access,
-                                                          BrowserExtensionService::DOWNLOADS_PERMISSION);
+  auto panel = vicinae::browser_ui::buildPermissionEmptyActions(
+      context(), m_access, BrowserExtensionService::DOWNLOADS_PERMISSION, m_browserFilter);
+  if (!panel) panel = std::make_unique<ListActionPanelState>();
+  vicinae::browser_ui::addCycleBrowserAction(
+      panel.get(), context() ? context()->services->browserExtension() : nullptr,
+      [this]() { cycleBrowser(); });
+  return panel;
 }

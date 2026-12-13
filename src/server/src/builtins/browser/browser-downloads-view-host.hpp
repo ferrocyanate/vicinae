@@ -1,6 +1,7 @@
 #pragma once
 #include <QtQml/qqmlregistration.h>
 #include <optional>
+#include <string>
 #include "services/browser-extension-service.hpp"
 #include "services/builtin-icon/builtin-icon.hpp"
 #include "theme/colors.hpp"
@@ -65,14 +66,16 @@ signals:
   void detailChanged();
 
 public:
+  explicit BrowserDownloadsViewHost(std::string browserFilter = {});
   QUrl qmlComponentUrl() const override;
-  QString initialNavigationTitle() const override { return tr("Downloads"); }
+  QString initialNavigationTitle() const override;
   ImageURL initialNavigationIcon() const override {
     return ImageURL(BuiltinIcon::Download).setBackgroundTint(SemanticColor::Red);
   }
   QVariantMap qmlProperties() override;
   void initialize() override;
   void loadInitialData() override;
+  bool inputFilter(QKeyEvent *event) override;
 
   QString emptyTitle() const;
   QString emptyDescription() const;
@@ -87,9 +90,12 @@ private:
   using Access = BrowserExtensionService::PermissionAccess;
 
   void handleBrowsersChanged();
+  void cycleBrowser();
+  void updateHeaderAndTitle();
   void reload();
   void toggleDetail();
 
+  std::string m_browserFilter;
   BrowserDownloadsSection m_section;
   Access m_access = Access::Granted;
   std::optional<BrowserDownload> m_selected;

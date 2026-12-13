@@ -26,6 +26,7 @@ signals:
   void detailChanged();
 
 public:
+  explicit BrowserBookmarksViewHost(std::string browserFilter = {});
   QUrl qmlComponentUrl() const override;
   QUrl qmlSearchAccessoryUrl() const override;
   QString initialNavigationTitle() const override;
@@ -53,6 +54,7 @@ private:
   using Access = BrowserExtensionService::PermissionAccess;
 
   void handleBrowsersChanged();
+  void cycleBrowser();
   void reload();
   void rebuildFolderFilter();
   void applyFolderFilter(bool preserveSelection = true);
@@ -63,6 +65,7 @@ private:
 
   BrowserBookmarksSection m_section;
   CompletionModel m_folderFilterModel{this};
+  std::string m_browserFilter;
   std::vector<BrowserBookmark> m_bookmarks;
   std::optional<std::vector<std::string>> m_folderFilter;
   std::optional<std::vector<std::string>> m_redirectedFolder;

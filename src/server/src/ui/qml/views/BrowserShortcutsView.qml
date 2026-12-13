@@ -62,8 +62,8 @@ Item {
         id: listView
         anchors.fill: parent
         cmdModel: root.host.listModel
-        emptyTitle: qsTr("No matching browser shortcuts")
-        emptyDescription: qsTr("Try clearing your search filter or selecting All Browser Views.")
+        emptyTitle: root.host.emptyTitle
+        emptyDescription: root.host.emptyDescription
         emptyIcon: Img.icon(BuiltinIcon.Keyboard).withFillColor(Theme.foreground)
     }
 }

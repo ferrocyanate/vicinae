@@ -33,21 +33,50 @@ export async function getBookmarks() {
   return flattenBookmarksTree(tree);
 }
 
+const inFlightBookmarks = new Map();
+const recentBookmarks = new Map();
+const BOOKMARK_DEDUP_MS = 1500;
+
 export async function createBookmark({ parentId, title, url }) {
+  const dedupKey = `${parentId || ''}::${url || ''}::${title || ''}`;
+  const inFlight = inFlightBookmarks.get(dedupKey);
+  if (inFlight) return inFlight;
+
+  const recent = recentBookmarks.get(dedupKey);
+  if (recent && Date.now() - recent.ts < BOOKMARK_DEDUP_MS) {
+    return recent.result;
+  }
+
   const details = { title };
   if (parentId) details.parentId = parentId;
   if (url) details.url = url;
-  const node = await chromeCall((d, cb) => chrome.bookmarks.create(d, cb), details);
-  return {
-    id: node.id,
-    parentId: node.parentId || undefined,
-    index: typeof node.index === 'number' ? node.index : undefined,
-    title: node.title || '',
-    url: node.url || '',
-    folder: [],
-    dateAdded: node.dateAdded || Date.now(),
-    isFolder: !node.url,
-  };
+
+  const task = (async () => {
+    const node = await chromeCall((d, cb) => chrome.bookmarks.create(d, cb), details);
+    const result = {
+      id: node.id,
+      parentId: node.parentId || undefined,
+      index: typeof node.index === 'number' ? node.index : undefined,
+      title: node.title || '',
+      url: node.url || '',
+      folder: [],
+      dateAdded: node.dateAdded || Date.now(),
+      isFolder: !node.url,
+    };
+    recentBookmarks.set(dedupKey, { ts: Date.now(), result });
+    setTimeout(() => {
+      const cur = recentBookmarks.get(dedupKey);
+      if (cur && Date.now() - cur.ts >= BOOKMARK_DEDUP_MS) recentBookmarks.delete(dedupKey);
+    }, BOOKMARK_DEDUP_MS + 50);
+    return result;
+  })();
+
+  inFlightBookmarks.set(dedupKey, task);
+  try {
+    return await task;
+  } finally {
+    inFlightBookmarks.delete(dedupKey);
+  }
 }
 
 export async function updateBookmark({ id, title, url }) {

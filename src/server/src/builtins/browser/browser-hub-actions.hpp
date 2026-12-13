@@ -26,6 +26,7 @@ inline DynamicColor luckyPinkColor() {
 enum class UrlOpenTarget { NewTab, CurrentTab, Background, FocusPopup };
 
 struct HubNavCallbacks {
+  std::string activeBrowserId;
   bool canCycleBrowser = false;
   bool canCycleWindow = false;
   bool canToggleCollapse = false;
@@ -59,6 +60,20 @@ makeToastCallback(ToastService *toast, QString errorPrefix, QString successMessa
 bool handleSearchAndClearKeyPress(QKeyEvent *event, bool allowSlashToggle, const QString &currentQuery,
                                   const QString &clearToastText, const std::function<void()> &onToggleMode,
                                   const std::function<void()> &onClearSearch);
+
+QString scopedViewTitle(const QString &baseTitle, const BrowserExtensionService *service,
+                        const std::string &browserFilter);
+
+std::string nextCycleBrowserId(const BrowserExtensionService *service, const std::string &currentBrowserId);
+
+void cycleSubViewBrowser(ApplicationContext *ctx, std::string &browserFilter,
+                         const std::function<void()> &onUpdated);
+
+bool handleCycleBrowserKeyPress(QKeyEvent *event, const BrowserExtensionService *service,
+                                const std::function<void()> &onCycle);
+
+void addCycleBrowserAction(ActionPanelState *panel, const BrowserExtensionService *service,
+                           const std::function<void()> &onCycle);
 
 } // namespace vicinae::browser_ui
 

@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QTimer>
 #include <optional>
+#include <string>
 
 using BrowserMediaItem = BrowserExtensionService::BrowserMediaItem;
 
@@ -23,7 +24,8 @@ class BrowserMediaViewHost : public MonoListViewHost<BrowserMediaItem> {
   Q_OBJECT
 
 public:
-  QString initialNavigationTitle() const override { return tr("Media Controls"); }
+  explicit BrowserMediaViewHost(std::string browserFilter = {});
+  QString initialNavigationTitle() const override;
   ImageURL initialNavigationIcon() const override {
     return ImageURL(BuiltinIcon::Music).setBackgroundTint(SemanticColor::Red);
   }
@@ -41,6 +43,7 @@ protected:
   AccessoryList displayAccessories(const BrowserMediaItem &item) const override;
   std::optional<ListItemDetail> displayDetail(const BrowserMediaItem &item) const override;
   std::unique_ptr<ActionPanelState> buildActionPanel(const BrowserMediaItem &item) const override;
+  std::unique_ptr<ActionPanelState> emptyActionPanel() override;
 
   void onSelected(int i) override {
     m_currentMedia = at(i);
@@ -53,10 +56,13 @@ protected:
   }
 
 private:
+  void cycleBrowser();
+  void updateHeaderAndTitle();
   void reload();
   void dispatchMediaCommand(const BrowserMediaItem &item, const std::string &action,
                             std::optional<double> value = std::nullopt) const;
 
+  std::string m_browserFilter;
   QTimer m_progressTickTimer;
   std::optional<BrowserMediaItem> m_currentMedia;
 };

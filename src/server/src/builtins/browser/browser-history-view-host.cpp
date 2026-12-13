@@ -1,4 +1,5 @@
 #include "builtins/browser/browser-history-view-host.hpp"
+#include "builtins/browser/browser-hub-actions.hpp"
 #include "builtins/browser/browser-permission-guard.hpp"
 #include "service-registry.hpp"
 #include "services/browser-extension/url-utils.hpp"
@@ -36,7 +37,15 @@ const vicinae::browser_ui::PermissionStrings &permissionCfg() {
 
 } // namespace
 
+BrowserHistoryViewHost::BrowserHistoryViewHost(std::string browserFilter)
+    : m_browserFilter(std::move(browserFilter)) {}
+
 QUrl BrowserHistoryViewHost::qmlComponentUrl() const { return qml::componentUrl(u"BrowserHistoryView"); }
+
+QString BrowserHistoryViewHost::initialNavigationTitle() const {
+  return vicinae::browser_ui::scopedViewTitle(
+      tr("History"), context() ? context()->services->browserExtension() : nullptr, m_browserFilter);
+}
 
 QVariantMap BrowserHistoryViewHost::qmlProperties() {
   return {{QStringLiteral("host"), QVariant::fromValue(this)}};
@@ -63,6 +72,7 @@ void BrowserHistoryViewHost::initialize() {
   setupSection(m_olderSection);
 
   setSearchPlaceholderText(tr("Search history..."));
+  updateHeaderAndTitle();
 
   m_searchThrottle.setSingleShot(true);
   m_searchThrottle.setInterval(SEARCH_THROTTLE);
@@ -94,9 +104,38 @@ void BrowserHistoryViewHost::beforePop() {
   context()->services->browserExtension()->clearHistoryResults();
 }
 
+bool BrowserHistoryViewHost::inputFilter(QKeyEvent *event) {
+  if (vicinae::browser_ui::handleCycleBrowserKeyPress(
+          event, context() ? context()->services->browserExtension() : nullptr,
+          [this]() { cycleBrowser(); })) {
+    return true;
+  }
+  return ListViewHost::inputFilter(event);
+}
+
+void BrowserHistoryViewHost::cycleBrowser() {
+  vicinae::browser_ui::cycleSubViewBrowser(context(), m_browserFilter, [this]() { handleBrowsersChanged(); });
+}
+
+void BrowserHistoryViewHost::updateHeaderAndTitle() {
+  const auto *service = context() ? context()->services->browserExtension() : nullptr;
+  setNavigationTitle(vicinae::browser_ui::scopedViewTitle(tr("History"), service, m_browserFilter));
+  if (service && !m_browserFilter.empty()) {
+    if (const auto *b = service->browser(m_browserFilter)) {
+      setSearchPlaceholderText(tr("Search %1 history...").arg(QString::fromStdString(b->name)));
+      return;
+    }
+  }
+  setSearchPlaceholderText(tr("Search history..."));
+}
+
 void BrowserHistoryViewHost::handleBrowsersChanged() {
-  const auto access =
-      context()->services->browserExtension()->permissionAccess(BrowserExtensionService::HISTORY_PERMISSION);
+  const auto *service = context()->services->browserExtension();
+  if (!m_browserFilter.empty() && !service->browser(m_browserFilter) && !service->browsers().empty()) {
+    m_browserFilter.clear();
+  }
+  updateHeaderAndTitle();
+  const auto access = service->permissionAccess(BrowserExtensionService::HISTORY_PERMISSION, m_browserFilter);
   if (access != m_access) {
     m_access = access;
     emit accessChanged();
@@ -113,7 +152,7 @@ void BrowserHistoryViewHost::search() {
 
 void BrowserHistoryViewHost::reload() {
   const auto *browser = context()->services->browserExtension();
-  const bool fetching = browser->isFetchingHistory();
+  const bool fetching = browser->isFetchingHistory(m_browserFilter);
   setLoading(fetching);
 
   if (m_access != Access::Granted) {
@@ -125,7 +164,7 @@ void BrowserHistoryViewHost::reload() {
     return;
   }
 
-  auto items = browser->history();
+  auto items = browser->history(m_browserFilter);
   if (fetching && items.empty()) return;
 
   const QDate today = QDate::currentDate();
@@ -147,7 +186,7 @@ void BrowserHistoryViewHost::reload() {
       olderItems.emplace_back(std::move(item));
   }
 
-  const bool truncated = browser->isHistoryTruncated();
+  const bool truncated = browser->isHistoryTruncated(m_browserFilter);
   m_olderSection.setTruncated(truncated);
 
   const bool applySearchFilter = m_searchedQuery != m_appliedQuery;
@@ -217,6 +256,11 @@ ImageUrl BrowserHistoryViewHost::emptyIcon() const {
 }
 
 std::unique_ptr<ActionPanelState> BrowserHistoryViewHost::emptyActionPanel() {
-  return vicinae::browser_ui::buildPermissionEmptyActions(context(), m_access,
-                                                          BrowserExtensionService::HISTORY_PERMISSION);
+  auto panel = vicinae::browser_ui::buildPermissionEmptyActions(
+      context(), m_access, BrowserExtensionService::HISTORY_PERMISSION, m_browserFilter);
+  if (!panel) panel = std::make_unique<ListActionPanelState>();
+  vicinae::browser_ui::addCycleBrowserAction(
+      panel.get(), context() ? context()->services->browserExtension() : nullptr,
+      [this]() { cycleBrowser(); });
+  return panel;
 }

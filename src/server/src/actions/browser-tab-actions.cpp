@@ -79,8 +79,9 @@ public:
     }
 
     if (folders.empty()) {
-      const auto access = service ? service->permissionAccess(BrowserExtensionService::BOOKMARKS_PERMISSION)
-                                  : BrowserExtensionService::PermissionAccess::NoBrowser;
+      const auto access =
+          service ? service->permissionAccess(BrowserExtensionService::BOOKMARKS_PERMISSION, m_tab.browserId)
+                  : BrowserExtensionService::PermissionAccess::NoBrowser;
       if (access == BrowserExtensionService::PermissionAccess::NeedsPermission) {
         sec->addAction(new StaticAction(tr("Grant Bookmarks Permission"), BuiltinIcon::Bookmark,
                                         [bId = m_tab.browserId](ApplicationContext *c) {

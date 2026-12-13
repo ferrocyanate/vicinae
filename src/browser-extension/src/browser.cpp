@@ -1,7 +1,10 @@
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <expected>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <iostream>
@@ -21,6 +24,136 @@
 #else
 #include <unistd.h>
 #endif
+
+namespace {
+
+struct BrowserHostIdentity {
+  std::string hint;
+  std::string displayName;
+  int pid = 0;
+};
+
+#ifdef __linux__
+std::string toLowerCopy(std::string_view sv) {
+  std::string out(sv);
+  for (char &ch : out) {
+    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  }
+  return out;
+}
+
+BrowserHostIdentity classifyProcessName(std::string_view exeOrComm, int pid) {
+  const std::string lower = toLowerCopy(exeOrComm);
+  struct Rule {
+    const char *needle;
+    const char *hint;
+    const char *displayName;
+  };
+  static constexpr Rule kRules[] = {
+      {"helium", "helium", "Helium"},
+      {"brave", "brave", "Brave"},
+      {"vivaldi", "vivaldi", "Vivaldi"},
+      {"thorium", "thorium", "Thorium"},
+      {"msedge", "edge", "Microsoft Edge"},
+      {"microsoft-edge", "edge", "Microsoft Edge"},
+      {"opera", "opera", "Opera"},
+      {"google-chrome", "chrome", "Chrome"},
+      {"chromium", "chromium", "Chromium"},
+      {"zen", "zen", "Zen"},
+      {"librewolf", "librewolf", "LibreWolf"},
+      {"floorp", "floorp", "Floorp"},
+      {"waterfox", "waterfox", "Waterfox"},
+      {"firefox", "firefox", "Firefox"},
+  };
+  for (const auto &rule : kRules) {
+    if (lower.find(rule.needle) != std::string::npos) {
+      return {.hint = rule.hint, .displayName = rule.displayName, .pid = pid};
+    }
+  }
+  if (lower == "chrome" || lower.ends_with("/chrome") || lower.find("/chrome-") != std::string::npos) {
+    return {.hint = "chrome", .displayName = "Chrome", .pid = pid};
+  }
+  return {};
+}
+
+int readParentPid(int pid) {
+  std::ifstream ifs(std::filesystem::path("/proc") / std::to_string(pid) / "stat");
+  if (!ifs) return 0;
+  std::string line;
+  std::getline(ifs, line);
+  const auto rparen = line.rfind(')');
+  if (rparen == std::string::npos || rparen + 2 >= line.size()) return 0;
+  // After ") <state> <ppid> ..."
+  const char *p = line.c_str() + rparen + 2;
+  char state = 0;
+  int ppid = 0;
+  if (std::sscanf(p, "%c %d", &state, &ppid) == 2) return ppid;
+  return 0;
+}
+
+std::string readProcCmdlineFirstArg(int pid) {
+  std::ifstream ifs(std::filesystem::path("/proc") / std::to_string(pid) / "cmdline", std::ios::binary);
+  if (!ifs) return {};
+  std::string arg0;
+  std::getline(ifs, arg0, '\0');
+  return arg0;
+}
+#endif
+
+BrowserHostIdentity detectBrowserHostProcess() {
+  BrowserHostIdentity detected;
+#ifdef __linux__
+  int cur = static_cast<int>(::getppid());
+  for (int hop = 0; hop < 6 && cur > 1; ++hop) {
+    std::error_code ec;
+    const auto procDir = std::filesystem::path("/proc") / std::to_string(cur);
+    std::string exePath = std::filesystem::read_symlink(procDir / "exe", ec).string();
+    std::string cmd0 = readProcCmdlineFirstArg(cur);
+    std::string comm;
+    if (std::ifstream ifs(procDir / "comm"); ifs) std::getline(ifs, comm);
+
+    // Check cmdline argv0 and exe path first (catches wrappers / AppImage / bin symlinks)
+    for (const auto &candidate : {cmd0, exePath, comm}) {
+      if (candidate.empty()) continue;
+      if (auto hit = classifyProcessName(candidate, cur); !hit.hint.empty()) {
+        // Keep climbing if a generic helper ("chrome") has a more specific parent like Helium
+        if (detected.hint.empty() || ((detected.hint == "chrome" || detected.hint == "chromium") &&
+                                      hit.hint != "chrome" && hit.hint != "chromium")) {
+          detected = std::move(hit);
+        } else if (detected.hint == hit.hint) {
+          // Prefer highest browser ancestor PID matching the same family (closer to compositor window PID)
+          detected.pid = cur;
+        }
+        break;
+      }
+    }
+    cur = readParentPid(cur);
+  }
+#endif
+  return detected;
+}
+
+void normalizeBrowserInitRequest(ipc::BrowserInitRequest &req, const BrowserHostIdentity &host) {
+  if (!req.executableHint && !host.hint.empty()) { req.executableHint = host.hint; }
+  if (!req.hostPid && host.pid > 1) { req.hostPid = host.pid; }
+  if (host.displayName.empty()) return;
+
+  // Preserve optional " (Profile)" suffix while correcting misdetected generic names (e.g. Helium -> Chrome)
+  const std::string_view nameView = req.name;
+  std::string base = req.name;
+  std::string suffix;
+  if (const auto parenPos = nameView.find(" ("); parenPos != std::string_view::npos) {
+    base = std::string(nameView.substr(0, parenPos));
+    suffix = std::string(nameView.substr(parenPos));
+  }
+
+  const bool isGeneric = (base == "Chrome" || base == "Google Chrome" || base == "Chromium" || base.empty());
+  if (isGeneric && host.displayName != "Chrome" && host.displayName != "Chromium") {
+    req.name = host.displayName + suffix;
+  }
+}
+
+} // namespace
 
 static constexpr int CONNECT_TIMEOUT_MS = 3000;
 static constexpr uint32_t MAX_MESSAGE_SIZE = 64 * 1024 * 1024;
@@ -533,6 +666,7 @@ int main(int ac, char **av) {
         std::println(std::cerr, "Failed to parse browserInit: {}", glz::format_error(err));
         return;
       }
+      normalizeBrowserInitRequest(req, detectBrowserHostProcess());
       auto initId = msg.id;
       client.ipc().browserInit(req, [initId](auto res) {
         if (!res) {

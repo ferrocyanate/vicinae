@@ -482,6 +482,8 @@ ipc_gen::Result<void>::Future IpcService::browserInit(ipc_gen::BrowserInitReques
       .name = req.name,
       .engine = req.engine,
       .version = req.version,
+      .executableHint = req.executableHint,
+      .hostPid = req.hostPid,
       .permissions = req.permissions,
       .optionalPermissions = req.optionalPermissions,
       .peer = std::move(peer),
