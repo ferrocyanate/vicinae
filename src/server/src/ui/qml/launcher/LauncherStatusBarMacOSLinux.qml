@@ -49,6 +49,19 @@ Item {
     readonly property bool showSeparateMenu: splitMenuAndNav
 
     readonly property alias popupAnchor: popupAnchorItem
+    readonly property bool menuPillVisible: menuPill.visible && menuPill.opacity > 0.01
+    readonly property real menuPillOpacity: menuPill.opacity
+    readonly property rect menuPillRect: Qt.rect(menuPill.x, menuPill.y, menuPill.width, menuPill.height)
+    readonly property real menuPillRadius: root.menuRadius
+
+    readonly property bool statusPillVisible: statusPill.visible
+    readonly property rect statusPillRect: Qt.rect(statusPill.x, statusPill.y, statusPill.width, statusPill.height)
+    readonly property real statusPillRadius: statusPill.currentRadius
+
+    readonly property bool actionPillVisible: actionPill.visible
+    readonly property rect actionPillRect: Qt.rect(actionPill.x, actionPill.y, actionPill.width, actionPill.height)
+    readonly property real actionPillRadius: root.pillRadius
+
     implicitHeight: Config.ui.statusBarHeight + root.inset
 
     readonly property bool _blurEnabled: Config.blurEnabled && Config.ui.statusBarBlurEnabled && root.backdrop !== null
