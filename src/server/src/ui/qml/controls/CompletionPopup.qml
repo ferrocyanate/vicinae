@@ -28,9 +28,9 @@ Popup {
     property int anchorGap: 4
     property int maxListHeight: showFilter ? 300 : 200
 
-    readonly property int itemRowHeight: 30
-    readonly property int sectionRowHeight: 24
-    readonly property int filterRowHeight: 28
+    readonly property int itemRowHeight: Config.ui.dropdownItemHeight
+    readonly property int sectionRowHeight: Config.ui.dropdownSectionHeight
+    readonly property int filterRowHeight: Config.ui.dropdownFilterHeight
     readonly property int filterRowMargin: 4
     readonly property int windowEdgeMargin: 8
 
@@ -168,6 +168,7 @@ Popup {
     background: PopoverBackground {
         surfaceComponent: materialImpl.style.backgroundComponent
         popup: root
+        customRadius: Config.ui.dropdownRadius
 
         Loader {
             active: root.nativePanel && Platform.supports("nativePanels")
@@ -259,6 +260,7 @@ Popup {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(contentHeight, root._listCap)
             model: root._model
+            spacing: Config.ui.dropdownItemSpacing
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -319,7 +321,7 @@ Popup {
                         anchors.fill: parent
                         anchors.leftMargin: 2
                         anchors.rightMargin: 2
-                        radius: 6
+                        radius: Config.ui.dropdownItemRadius
                         nativeWindow: root.popupType === Popup.Window
                         selected: del._isHighlighted
                         hovered: itemHover.hovered && HoverActivation.active
@@ -334,8 +336,9 @@ Popup {
                         ViciImage {
                             visible: del.iconSource !== ""
                             source: visible ? del.iconSource : ""
-                            Layout.preferredWidth: 16
-                            Layout.preferredHeight: 16
+                            Layout.preferredWidth: Config.ui.dropdownIconSize
+                            Layout.preferredHeight: Config.ui.dropdownIconSize
+                            sourceSize: Qt.size(width, height)
                         }
 
                         Text {

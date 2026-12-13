@@ -38,12 +38,12 @@ ScrollBar {
     }
 
     contentItem: Rectangle {
-        implicitWidth: 6
-        implicitHeight: 6
-        radius: 3
-        color: Theme.scrollBarBackground
+        implicitWidth: Config.ui.scrollbarWidth
+        implicitHeight: Config.ui.scrollbarWidth
+        radius: Config.ui.scrollbarRadius
+        color: Config.ui.hasScrollbarColor ? Config.ui.scrollbarColor : Theme.scrollBarBackground
         visible: control.policy === ScrollBar.AlwaysOn || (control.size > 0 && control.size < 1)
-        opacity: control.policy === ScrollBar.AlwaysOn || control.active || control._recentlyScrolled ? 1.0 : 0.0
+        opacity: control.policy === ScrollBar.AlwaysOn || control.active || control._recentlyScrolled ? Config.ui.scrollbarOpacity : 0.0
 
         Behavior on opacity {
             NumberAnimation {

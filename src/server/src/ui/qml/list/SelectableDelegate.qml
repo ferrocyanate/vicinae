@@ -52,6 +52,18 @@ Item {
                 return root.appearance.hoverFill;
             return root.appearance.delegateBackdrop;
         }
+        borderWidth: root.selected ? Config.ui.selectionBorderWidth : root.hovered ? Config.ui.hoverBorderWidth : 0
+        borderColor: {
+            if (root.selected) {
+                const base = Config.ui.hasSelectionBorderColor ? Config.ui.selectionBorderColor : Theme.foreground;
+                return Config.withAlpha(base, Config.ui.selectionBorderOpacity);
+            }
+            if (root.hovered) {
+                const base = Config.ui.hasHoverBorderColor ? Config.ui.hoverBorderColor : Theme.foreground;
+                return Config.withAlpha(base, Config.ui.hoverBorderOpacity);
+            }
+            return "transparent";
+        }
     }
 
     Item {

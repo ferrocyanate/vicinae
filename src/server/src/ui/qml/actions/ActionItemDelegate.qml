@@ -5,7 +5,7 @@ import Vicinae
 
 Item {
     id: root
-    height: 32
+    height: Config.ui.actionItemHeight
 
     property bool selected: false
     property PopupMaterialStyle popupStyle: null
@@ -44,9 +44,9 @@ Item {
         id: itemBackground
         style: root.popupStyle
         anchors.fill: parent
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
-        radius: 10
+        anchors.leftMargin: Config.ui.actionItemInset
+        anchors.rightMargin: Config.ui.actionItemInset
+        radius: Config.ui.actionItemRadius
         nativeWindow: root._nativeWindow
         selected: root.selected
         hovered: root.hovered
@@ -54,19 +54,20 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
+        anchors.leftMargin: Config.ui.actionItemPaddingX
+        anchors.rightMargin: Config.ui.actionItemPaddingX
         spacing: 10
 
         Item {
             visible: root.iconSource !== ""
-            Layout.preferredWidth: 18
-            Layout.preferredHeight: 18
+            Layout.preferredWidth: Config.ui.actionIconSize
+            Layout.preferredHeight: Config.ui.actionIconSize
             Layout.alignment: Qt.AlignVCenter
 
             ViciImage {
                 anchors.fill: parent
                 source: root.iconSource
+                sourceSize: Qt.size(width, height)
             }
         }
 
@@ -79,7 +80,7 @@ Item {
                     return itemBackground.selectedText;
                 return Theme.foreground;
             }
-            font.pointSize: Theme.regularFontSize
+            font.pointSize: Config.ui.actionTextSize > 0 ? Config.ui.actionTextSize : Theme.regularFontSize
             elide: Text.ElideRight
             maximumLineCount: 1
             Layout.fillWidth: true

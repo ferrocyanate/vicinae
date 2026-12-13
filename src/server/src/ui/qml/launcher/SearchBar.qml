@@ -6,8 +6,8 @@ import Vicinae
 Item {
     id: root
     required property Item commandView
-    property int horizontalPadding: 16
-    property real textSize: Theme.regularFontSize * 1.2
+    property int horizontalPadding: Config.ui.searchBarMarginLeft
+    property real textSize: Config.ui.searchBarTextSize > 0 ? Config.ui.searchBarTextSize : Theme.regularFontSize * Config.ui.searchBarTextSizeScale
     property bool flatAccessories: false
 
     function focusInput() {
@@ -18,16 +18,20 @@ Item {
     }
 
     RowLayout {
+        id: barRow
         anchors.fill: parent
+        anchors.topMargin: Config.ui.searchBarMarginTop
+        anchors.bottomMargin: Config.ui.searchBarMarginBottom
         anchors.leftMargin: root.horizontalPadding
-        anchors.rightMargin: root.horizontalPadding
-        spacing: Launcher.hasCompleter ? 4 : 12
+        anchors.rightMargin: Config.ui.searchBarMarginRight
+        spacing: Launcher.hasCompleter ? Config.ui.searchBarCompleterSpacing : Config.ui.searchBarSpacing
 
         ViciImage {
             id: backButton
             visible: Launcher.showBackButton
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
+            Layout.preferredWidth: Config.ui.searchBarBackIconSize
+            Layout.preferredHeight: Config.ui.searchBarBackIconSize
+            sourceSize: Qt.size(width, height)
             Layout.alignment: Qt.AlignVCenter
             source: Img.icon(BuiltinIcon.ChevronLeft).withFillColor(Theme.textMuted)
             opacity: backHover.hovered ? 0.6 : 1.0
@@ -41,27 +45,60 @@ Item {
             }
         }
 
-        Item {
-            id: searchInputContainer
+        RowLayout {
+            id: inputGroup
             Layout.fillWidth: !Launcher.hasCompleter
-            Layout.preferredWidth: Launcher.hasCompleter ? searchInputMetrics.advanceWidth : -1
+            Layout.preferredWidth: Launcher.hasCompleter ? (leadingIconHolder.visible ? leadingIconHolder.width + spacing : 0) + searchInputMetrics.advanceWidth : -1
             Layout.fillHeight: true
+            spacing: Config.ui.searchLeadingIconSpacing
 
-            TextMetrics {
-                id: searchInputMetrics
-                font: searchInput.font
-                text: searchInput.text || " "
+            Item {
+                id: leadingIconHolder
+                visible: Config.ui.searchLeadingIconEnabled && (Launcher.atRoot || Config.ui.searchLeadingIconOnSubpages)
+                Layout.preferredWidth: visible ? Config.ui.searchLeadingIconSize : 0
+                Layout.preferredHeight: visible ? Config.ui.searchLeadingIconSize : 0
+                Layout.alignment: Qt.AlignVCenter
+
+                ViciImage {
+                    x: Config.ui.searchLeadingIconOffsetX
+                    y: Config.ui.searchLeadingIconOffsetY
+                    width: Config.ui.searchLeadingIconSize
+                    height: Config.ui.searchLeadingIconSize
+                    sourceSize: Qt.size(width, height)
+                    opacity: Config.ui.searchLeadingIconOpacity
+                    source: {
+                        const base = Config.ui.searchLeadingIcon;
+                        if (Config.ui.hasSearchLeadingIconColor)
+                            return base.withFillColor(Config.ui.searchLeadingIconColor);
+                        if (!Config.ui.searchLeadingIconKeepOriginalColor && base.isThemeSensitive)
+                            return base.withFillColor(Theme.foreground);
+                        return base;
+                    }
+                }
             }
 
-            TextInput {
-                id: searchInput
-                Accessible.name: "search-input"
-                Accessible.description: Launcher.searchPlaceholder
-                anchors.fill: parent
-                verticalAlignment: TextInput.AlignVCenter
-                font.family: Theme.fontFamily
-                font.pointSize: root.textSize
-                color: Theme.foreground
+            Item {
+                id: searchInputContainer
+                Layout.fillWidth: !Launcher.hasCompleter
+                Layout.preferredWidth: Launcher.hasCompleter ? searchInputMetrics.advanceWidth : -1
+                Layout.fillHeight: true
+
+                TextMetrics {
+                    id: searchInputMetrics
+                    font: searchInput.font
+                    text: searchInput.text || " "
+                }
+
+                TextInput {
+                    id: searchInput
+                    Accessible.name: "search-input"
+                    Accessible.description: Launcher.searchPlaceholder
+                    anchors.fill: parent
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: Theme.fontFamily
+                    font.pointSize: root.textSize
+                    font.weight: Config.ui.searchBarTextWeight
+                    color: Theme.foreground
                 selectionColor: Theme.textSelectionBg
                 selectedTextColor: Theme.textSelectionFg
                 clip: true
@@ -341,8 +378,9 @@ Item {
                         event.accepted = true;
                     }
                 }
-            }
-        }
+            } // searchInput
+        } // searchInputContainer
+        } // inputGroup
 
         ArgCompleter {
             id: argCompleter
@@ -364,7 +402,7 @@ Item {
             id: tabHint
             visible: Launcher.canAskAI
 
-            spacing: 6
+            spacing: Config.ui.searchBarAccessorySpacing
             Layout.alignment: Qt.AlignVCenter
 
             Text {
@@ -387,7 +425,7 @@ Item {
             source: Launcher.searchAccessoryUrl
             visible: active
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: root.flatAccessories && item instanceof SearchableDropdown ? Math.min(200, (item as SearchableDropdown).preferredWidth) : 200
+            Layout.preferredWidth: root.flatAccessories && item instanceof SearchableDropdown ? Math.min(Config.ui.searchBarAccessoryMaxWidth, (item as SearchableDropdown).preferredWidth) : Config.ui.searchBarAccessoryMaxWidth
         }
 
         Binding {

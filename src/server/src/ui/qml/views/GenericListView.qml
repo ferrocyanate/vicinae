@@ -206,6 +206,10 @@ Item {
 
     RowLayout {
         anchors.fill: parent
+        anchors.topMargin: Config.ui.listMarginTop
+        anchors.bottomMargin: Config.ui.listMarginBottom
+        anchors.leftMargin: Config.ui.listMarginLeft
+        anchors.rightMargin: Config.ui.listMarginRight
         spacing: 0
         visible: !root._empty
 
@@ -214,13 +218,14 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             list: listView
-            topPadding: 4
-            bottomPadding: 4
+            topPadding: Config.ui.listViewportTopPadding
+            bottomPadding: Config.ui.listViewportBottomPadding
 
             ListView {
                 id: listView
                 anchors.fill: parent
                 clip: true
+                spacing: Config.ui.listItemSpacing
                 reuseItems: true
                 cacheBuffer: 200
                 interactive: false

@@ -32,12 +32,13 @@ Item {
         id: row
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 9
+        spacing: Config.ui.statusBarNavIconSpacing
 
         ViciImage {
             id: navIcon
-            width: 20
-            height: 20
+            width: Config.ui.statusBarNavIconSize
+            height: Config.ui.statusBarNavIconSize
+            sourceSize: Qt.size(width, height)
             source: root.clickable ? Img.icon(BuiltinIcon.Vicinae).withFillColor(Theme.textMuted) : Launcher.navigationIcon
             visible: root.showIcon && (root.clickable || Launcher.navigationIcon.valid)
             anchors.verticalCenter: parent.verticalCenter
@@ -49,7 +50,8 @@ Item {
             text: Launcher.navigationTitle
             color: root.textColor
             font.family: Theme.fontFamily
-            font.pointSize: Theme.smallerFontSize
+            font.pointSize: Config.ui.statusBarTextSize > 0 ? Config.ui.statusBarTextSize : Theme.smallerFontSize
+            font.weight: Config.ui.statusBarTextWeight
             elide: Text.ElideRight
             width: Math.max(0, root.availableWidth - (navIcon.visible ? navIcon.width + row.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter

@@ -5,7 +5,7 @@ import Vicinae
 
 SelectableDelegate {
     id: root
-    height: 38
+    height: Config.ui.listItemHeight
 
     Accessible.role: Accessible.ListItem
     Accessible.name: itemTitle
@@ -26,28 +26,31 @@ SelectableDelegate {
         anchors.fill: parent
         anchors.leftMargin: root.appearance.rowLeftPadding
         anchors.rightMargin: root.appearance.rowRightPadding
-        spacing: 10
+        anchors.topMargin: Config.ui.listRowTopPadding
+        anchors.bottomMargin: Config.ui.listRowBottomPadding
+        spacing: Config.ui.listRowIconSpacing
 
         Item {
             visible: root.itemIconSource !== ""
-            Layout.preferredWidth: 26
-            Layout.preferredHeight: 26
+            Layout.preferredWidth: Config.ui.listIconSize
+            Layout.preferredHeight: Config.ui.listIconSize
             Layout.alignment: Qt.AlignVCenter
 
             ViciImage {
                 anchors.fill: parent
                 source: root.itemIconSource
+                sourceSize: Qt.size(width, height)
                 safetyMargins: true
             }
 
             Rectangle {
-                visible: root.itemIsActive
-                width: 4
-                height: 4
-                radius: 2
-                color: Theme.textMuted
+                visible: root.itemIsActive && Config.ui.listActiveDotSize > 0
+                width: Config.ui.listActiveDotSize
+                height: Config.ui.listActiveDotSize
+                radius: width / 2
+                color: Config.ui.hasListActiveDotColor ? Config.ui.listActiveDotColor : Theme.textMuted
                 anchors.top: parent.bottom
-                anchors.topMargin: 1
+                anchors.topMargin: Config.ui.listActiveDotOffset
                 anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -59,7 +62,7 @@ SelectableDelegate {
             implicitHeight: titleText.implicitHeight
 
             readonly property real spacing: root.appearance.rowTextSpacing
-            readonly property real shortcutLeadingSpace: 8
+            readonly property real shortcutLeadingSpace: Config.ui.listShortcutLeadingSpace
             readonly property real aliasSpace: (aliasBadge.visible ? aliasBadge.width + spacing : 0) + (shortcutBadge.visible ? shortcutBadge.width + spacing + shortcutLeadingSpace : 0)
             readonly property real availableForText: width - aliasSpace
             readonly property real subtitleReserved: subtitleText.visible ? Math.min(subtitleText.implicitWidth + spacing, availableForText * 0.5) : 0
@@ -70,8 +73,9 @@ SelectableDelegate {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, textRow.availableForText - textRow.subtitleReserved)
                 text: root.itemTitle
-                color: root.selected ? root.appearance.selectedText : root.hovered ? root.appearance.hoveredText : Theme.foreground
-                font.pointSize: Theme.regularFontSize
+                color: root.selected ? root.appearance.selectedText : root.hovered ? root.appearance.hoveredText : (Config.ui.hasTitleColor ? Config.ui.titleColor : Theme.foreground)
+                font.pointSize: (Config.ui.titleFontSize > 0 ? Config.ui.titleFontSize : Theme.regularFontSize) + Config.ui.titleFontDelta
+                font.weight: Config.ui.titleFontWeight
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -84,8 +88,9 @@ SelectableDelegate {
                 anchors.baseline: titleText.baseline
                 width: Math.min(implicitWidth, Math.max(0, textRow.availableForText - titleText.width - textRow.spacing))
                 text: root.itemSubtitle
-                color: root.selected ? root.appearance.selectedSecondaryText : root.hovered ? root.appearance.hoveredSecondaryText : Theme.textMuted
-                font.pointSize: Theme.smallerFontSize
+                color: root.selected ? root.appearance.selectedSecondaryText : root.hovered ? root.appearance.hoveredSecondaryText : (Config.ui.hasSubtitleColor ? Config.ui.subtitleColor : Theme.textMuted)
+                font.pointSize: (Config.ui.subtitleFontSize > 0 ? Config.ui.subtitleFontSize : Theme.smallerFontSize) + Config.ui.subtitleFontDelta
+                font.weight: Config.ui.subtitleFontWeight
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -110,6 +115,7 @@ SelectableDelegate {
         }
 
         ListAccessoryRow {
+            rowSelected: root.selected
             accessories: {
                 if (root.itemAccessory instanceof Array)
                     return root.itemAccessory;

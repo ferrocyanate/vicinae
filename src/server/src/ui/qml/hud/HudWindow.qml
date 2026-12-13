@@ -131,8 +131,6 @@ Window {
         height: parent.height
         radius: root.pillRadius
         color: root.pillColor
-        border.color: root.pillBorderColor
-        border.width: root.pillBorderWidth
 
         RowLayout {
             id: noticeRow
@@ -288,6 +286,18 @@ Window {
                         Hud.dictation.cancel();
                 }
             }
+        }
+
+        SourceBlendRect {
+            z: 10
+            anchors.fill: parent
+            overlay: true
+            color: "transparent"
+            radius: pill.radius
+            borderWidth: Config.ui.hudInnerWidth
+            borderColor: Config.ui.hasHudInnerColor ? Config.ui.hudInnerColor : Config.withAlpha(Theme.mainWindowBorder, Config.ui.hudInnerAlpha >= 0 ? Config.ui.hudInnerAlpha : root.pillBorderColor.a)
+            outerBorderWidth: Config.ui.hudOuterWidth
+            outerBorderColor: Config.ui.hasHudOuterColor ? Config.ui.hudOuterColor : Config.withAlpha(Theme.mainWindowOuterBorder, Config.ui.hudOuterAlpha >= 0 ? Config.ui.hudOuterAlpha : Theme.mainWindowOuterBorder.a)
         }
     }
 }

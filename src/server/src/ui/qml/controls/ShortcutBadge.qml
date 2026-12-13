@@ -8,17 +8,24 @@ Item {
     property var tokens: []
     property color contentColor: Theme.foreground
     property bool keycaps: true
-    property int keycapSize: 20
+    property int keycapSize: Config.ui.keycapHeight
+    property int keycapMinWidth: Config.ui.keycapMinWidth
+    property int keycapPadding: Config.ui.keycapHorizontalPadding
+    property int keycapCompactPadding: Config.ui.keycapCompactPadding
+    property int keycapRadius: Config.ui.keycapRadius
+    property int keycapSpacing: Config.ui.keycapSpacing
+    property int keycapIconSize: Config.ui.keycapIconSize
+    property int keycapBorderWidth: Config.ui.keycapBorderWidth
 
-    property color surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, 0.08)
-    property color borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, 0.14)
+    property color surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, Config.ui.keycapSurfaceAlpha >= 0 ? Config.ui.keycapSurfaceAlpha : 0.08)
+    property color borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, Config.ui.keycapBorderAlpha >= 0 ? Config.ui.keycapBorderAlpha : 0.14)
 
     implicitWidth: tokenRow.implicitWidth
     implicitHeight: tokenRow.implicitHeight
 
     Row {
         id: tokenRow
-        spacing: root.keycaps ? 4 : 3
+        spacing: root.keycaps ? root.keycapSpacing : 3
 
         Repeater {
             model: root.tokens || []
@@ -33,14 +40,14 @@ Item {
                 readonly property bool compact: tokenIcon >= 0 || tokenText.length <= 2
 
                 implicitHeight: root.keycapSize
-                implicitWidth: root.keycaps ? Math.max(compact ? implicitHeight : 0, tokenContent.implicitWidth + (compact ? 10 : 12)) : tokenContent.implicitWidth
+                implicitWidth: root.keycaps ? Math.max(compact ? Math.max(implicitHeight, root.keycapMinWidth) : root.keycapMinWidth, tokenContent.implicitWidth + 2 * (compact ? root.keycapCompactPadding : root.keycapPadding)) : tokenContent.implicitWidth
 
                 Rectangle {
                     visible: root.keycaps
                     anchors.fill: parent
-                    radius: 6
+                    radius: root.keycapRadius
                     color: root.surfaceColor
-                    border.width: 1
+                    border.width: root.keycapBorderWidth
                     border.color: root.borderColor
                 }
 
@@ -54,8 +61,9 @@ Item {
                         id: tokenIconItem
                         visible: tokenItem.tokenIcon >= 0
                         source: visible ? Img.icon(tokenItem.tokenIcon).withFillColor(root.contentColor) : ""
-                        width: 11
-                        height: 11
+                        width: root.keycapIconSize
+                        height: root.keycapIconSize
+                        sourceSize: Qt.size(width, height)
                         anchors.centerIn: parent
                     }
 
@@ -65,8 +73,8 @@ Item {
                         text: tokenItem.tokenText
                         color: root.contentColor
                         font.family: Theme.fontFamily
-                        font.pointSize: Theme.smallerFontSize - 0.25
-                        font.weight: Font.Medium
+                        font.pointSize: Config.ui.keycapFontSize > 0 ? Config.ui.keycapFontSize : Theme.smallerFontSize + Config.ui.keycapFontDelta
+                        font.weight: Config.ui.keycapFontWeight
                         anchors.centerIn: parent
                     }
                 }

@@ -131,6 +131,7 @@ Item {
             visible: !root._empty
             Layout.fillWidth: true
             Layout.fillHeight: true
+            spacing: Config.ui.actionItemSpacing
             topMargin: root.listPadding
             bottomMargin: root.listPadding
             clip: true
@@ -219,7 +220,7 @@ Item {
         Item {
             id: filterBar
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
+            Layout.preferredHeight: Config.ui.actionFilterHeight
 
             RowLayout {
                 anchors.fill: parent
@@ -229,10 +230,10 @@ Item {
 
                 ViciImage {
                     source: Img.icon(BuiltinIcon.MagnifyingGlass).withFillColor(Theme.foreground)
-                    sourceSize.width: 14
-                    sourceSize.height: 14
-                    Layout.preferredWidth: 14
-                    Layout.preferredHeight: 14
+                    sourceSize.width: Config.ui.actionFilterIconSize
+                    sourceSize.height: Config.ui.actionFilterIconSize
+                    Layout.preferredWidth: Config.ui.actionFilterIconSize
+                    Layout.preferredHeight: Config.ui.actionFilterIconSize
                     Layout.alignment: Qt.AlignVCenter
                     opacity: 0.5
                 }

@@ -9,32 +9,35 @@ Rectangle {
     property bool fill: false
     property string icon: ""
     property string tooltip: ""
+    property bool rowSelected: false
 
-    color: fill ? Qt.rgba(_resolvedColor.r, _resolvedColor.g, _resolvedColor.b, 0.2) : "transparent"
-    radius: fill ? 4 : 0
-    implicitWidth: contentRow.implicitWidth + (fill ? 12 : 0)
-    implicitHeight: contentRow.implicitHeight + (fill ? 6 : 0)
+    color: fill ? Qt.rgba(_resolvedColor.r, _resolvedColor.g, _resolvedColor.b, Config.ui.accessoryFillAlpha) : "transparent"
+    radius: fill ? Config.ui.accessoryRadius : 0
+    implicitWidth: contentRow.implicitWidth + (fill ? 2 * Config.ui.accessoryPadX : 0)
+    implicitHeight: Math.max(fill ? Config.ui.accessoryHeight : 0, contentRow.implicitHeight + (fill ? 2 * Config.ui.accessoryPadY : 0))
 
-    readonly property color _resolvedColor: accentColor !== "" ? accentColor : Theme.textMuted
-    readonly property int _iconSize: root.text === "" ? 18 : 14
+    readonly property color _resolvedColor: (rowSelected && Config.ui.hasSelectionAccessoryTextColor) ? Config.ui.selectionAccessoryTextColor : (accentColor !== "" ? accentColor : Theme.textMuted)
+    readonly property int _iconSize: root.text === "" ? Config.ui.accessoryIconSize : Config.ui.accessoryInlineIconSize
 
     Row {
         id: contentRow
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Config.ui.accessoryInlineGap
 
         ViciImage {
             visible: root.icon !== ""
             source: root.icon
             width: root._iconSize
             height: root._iconSize
+            sourceSize: Qt.size(width, height)
             anchors.verticalCenter: parent.verticalCenter
         }
 
         Text {
             text: root.text
             color: root._resolvedColor
-            font.pointSize: Theme.smallerFontSize
+            font.pointSize: (Config.ui.accessoryFontSize > 0 ? Config.ui.accessoryFontSize : Theme.smallerFontSize) + Config.ui.accessoryFontDelta
+            font.weight: Config.ui.accessoryFontWeight
         }
     }
 

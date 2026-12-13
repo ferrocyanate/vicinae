@@ -20,8 +20,8 @@ Item {
 
     property int columns: 8
     property real aspectRatio: 1.0
-    property real cellSpacing: 10
-    property real horizontalPadding: 20
+    property real cellSpacing: Config.ui.gridSpacing
+    property real horizontalPadding: Config.ui.gridHorizontalPadding
 
     property bool showCellTitle: false
     property bool showCellSubtitle: false
@@ -248,7 +248,7 @@ Item {
                                         id: cellBackground
                                         width: rowItem.cellWidth
                                         height: rowItem.cellHeight
-                                        radius: 10
+                                        radius: Config.ui.gridItemRadius
                                         backgroundColor: root.appearance.delegateBackdrop
                                         color: cellWrapper.cellSelected ? root.appearance.gridSelectionFill : cellWrapper.cellHovered ? root.appearance.gridHoverFill : root.appearance.gridFill
                                     }
@@ -276,7 +276,7 @@ Item {
                                         visible: rowItem.effectiveInset <= 0 && root.appearance.gridContentEffect === null
                                         width: rowItem.cellWidth
                                         height: rowItem.cellHeight
-                                        radius: 10
+                                        radius: Config.ui.gridItemRadius
                                         cornerMask: true
                                         backgroundColor: {
                                             var bg = Theme.background;
@@ -287,7 +287,7 @@ Item {
                                     SourceBlendRect {
                                         width: rowItem.cellWidth
                                         height: rowItem.cellHeight
-                                        radius: 10
+                                        radius: Config.ui.gridItemRadius
                                         overlay: true
                                         borderWidth: cellWrapper.cellSelected ? root.appearance.gridSelectionBorderWidth : cellWrapper.cellHovered ? root.appearance.gridHoverBorderWidth : 0
                                         borderColor: cellWrapper.cellSelected ? root.appearance.gridSelectionOutline : root.appearance.gridHoverOutline

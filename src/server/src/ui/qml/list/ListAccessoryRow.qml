@@ -6,9 +6,10 @@ import Vicinae
 RowLayout {
     id: root
     property var accessories: []
+    property bool rowSelected: false
 
     visible: accessories instanceof Array && accessories.length > 0
-    spacing: 6
+    spacing: Config.ui.accessorySpacing
 
     Repeater {
         model: root.accessories
@@ -20,6 +21,7 @@ RowLayout {
             fill: !!modelData["fill"]
             icon: modelData["icon"] || ""
             tooltip: modelData["tooltip"] || ""
+            rowSelected: root.rowSelected
             Layout.alignment: Qt.AlignVCenter
         }
     }

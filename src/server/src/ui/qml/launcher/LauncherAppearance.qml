@@ -6,33 +6,38 @@ QtObject {
     property bool active: true
     property color windowBackground: Config.withAlpha(Theme.background, Config.windowOpacity)
     property Component dividerComponent: null
-    property int searchBarHeight: 60
-    property bool searchDividerVisible: true
-    property bool overlaySearchBar: false
-    property int outerBorderWidth: Theme.mainWindowOuterBorder.a > 0 ? 1 : 0
-    property int contentInset: Config.borderWidth + outerBorderWidth
+    property int searchBarHeight: Config.ui.searchBarHeight
+    property bool searchDividerVisible: Config.ui.searchBarDividerVisible >= 0 ? (Config.ui.searchBarDividerVisible > 0) : true
+    property bool overlaySearchBar: Config.ui.overlaySearchBar
+    property int innerBorderWidth: Config.ui.borderInnerWidth >= 0 ? Config.ui.borderInnerWidth : Config.borderWidth
+    property int outerBorderWidth: (Theme.mainWindowOuterBorder.a > 0 || Config.ui.hasBorderOuterColor) ? Config.ui.borderOuterWidth : 0
+    property int contentInset: innerBorderWidth + outerBorderWidth
     property bool floatingStatusBar: Config.floatingStatusBar
     property int contentBottomInset: 0
 
-    property int rowInset: 6
-    property int rowRadius: 10
-    property int rowLeftPadding: 12
-    property int rowRightPadding: 12
-    property int rowTextSpacing: 6
-    property int sectionHeaderHeight: 30
-    property color selectedText: Theme.listItemSelectionFg
-    property color selectedSecondaryText: Theme.listItemSecondarySelectionFg
-    property color hoveredText: Theme.listItemHoverFg
-    property color hoveredSecondaryText: Theme.listItemSecondaryHoverFg
+    property int rowInset: Config.ui.listRowInset
+    property int rowRadius: Config.ui.listRowRadius
+    property int rowLeftPadding: Config.ui.listRowLeftPadding
+    property int rowRightPadding: Config.ui.listRowRightPadding
+    property int rowTextSpacing: Config.ui.listRowTextSpacing
+    property int sectionHeaderHeight: Config.ui.sectionHeaderHeight
+    property color selectedText: Config.ui.hasSelectionTextColor ? Config.ui.selectionTextColor : Theme.listItemSelectionFg
+    property color selectedSecondaryText: Config.ui.hasSelectionSubtitleColor ? Config.ui.selectionSubtitleColor : Theme.listItemSecondarySelectionFg
+    property color hoveredText: Config.ui.hasHoverTextColor ? Config.ui.hoverTextColor : Theme.listItemHoverFg
+    property color hoveredSecondaryText: Config.ui.hasHoverSubtitleColor ? Config.ui.hoverSubtitleColor : Theme.listItemSecondaryHoverFg
     property color gridSelectionOutline: Theme.gridItemSelectionOutline
     property color gridHoverOutline: Theme.gridItemHoverOutline
-    property int gridSelectionBorderWidth: 2
-    property int gridHoverBorderWidth: 2
+    property int gridSelectionBorderWidth: Config.ui.gridSelectionBorderWidth
+    property int gridHoverBorderWidth: Config.ui.gridHoverBorderWidth
     property color gridFill: Config.withAlpha(Theme.gridItemBackground, Config.surfaceOpacity)
     property color gridSelectionFill: gridFill
     property color gridHoverFill: gridFill
     property Component gridContentEffect: null
     property color delegateBackdrop: Config.withAlpha(Theme.background, Config.windowOpacity)
-    property color selectionFill: Config.withAlpha(Theme.listItemSelectionBg, Config.surfaceOpacity)
-    property color hoverFill: Config.withAlpha(Theme.listItemHoverBg, Config.surfaceOpacity)
+    property color selectionFill: Config.withAlpha(
+        Config.ui.hasSelectionColor ? Config.ui.selectionColor : Theme.listItemSelectionBg,
+        Config.ui.selectionOpacity >= 0 ? Config.ui.selectionOpacity : Config.surfaceOpacity)
+    property color hoverFill: Config.withAlpha(
+        Config.ui.hasHoverColor ? Config.ui.hoverColor : Theme.listItemHoverBg,
+        Config.ui.hoverOpacity >= 0 ? Config.ui.hoverOpacity : Config.surfaceOpacity)
 }

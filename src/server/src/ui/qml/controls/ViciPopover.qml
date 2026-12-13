@@ -12,8 +12,8 @@ Popup {
     property bool itemAnimationEnabled: true
     property real animationAnchorX: 0.5
     property real animationAnchorY: 0.5
-    property real backgroundOpacity: isNativeWindow ? Config.popupOpacity : 1
-    property real frostedOpacity: 0.85
+    property real backgroundOpacity: isNativeWindow ? Config.ui.popupOpacity : 1
+    property real frostedOpacity: Config.ui.popupFrostedOpacity
 
     readonly property alias popupMaterial: materialImpl
     readonly property bool isNativeWindow: popupType === Popup.Window

@@ -24,7 +24,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: 6
+            radius: Config.ui.aliasRadius
             color: root._surfaceColor
             border.width: 1
             border.color: root._borderColor
@@ -37,7 +37,7 @@ Item {
             text: root.text
             color: root.contentColor
             font.family: Theme.fontFamily
-            font.pointSize: Theme.smallerFontSize - 0.25
+            font.pointSize: Theme.smallerFontSize + Config.ui.aliasFontDelta
             font.weight: Font.Medium
             maximumLineCount: 1
             elide: Text.ElideRight

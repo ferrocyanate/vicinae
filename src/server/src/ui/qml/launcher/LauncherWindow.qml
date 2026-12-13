@@ -10,23 +10,53 @@ import Vicinae
 LauncherWindowBase {
     id: root
 
+    LauncherAppearance {
+        id: standardAppearance
+    }
+    LauncherAppearanceMacOSLinux {
+        id: macOSLinuxAppearance
+    }
+    appearance: Config.ui.macOSStyle ? macOSLinuxAppearance : standardAppearance
+
+    Component {
+        id: standardStatusBarComponent
+        LauncherStatusBar {
+            backdrop: root.popupBackdrop
+            windowRadius: root.cornerRadius
+            windowHeight: root._h
+            windowWidth: root._w
+            inset: root.appearance.contentInset
+        }
+    }
+    Component {
+        id: macOSLinuxStatusBarComponent
+        LauncherStatusBarMacOSLinux {
+            backdrop: root.popupBackdrop
+            windowRadius: root.cornerRadius
+            windowHeight: root._h
+            windowWidth: root._w
+            inset: root.appearance.contentInset
+        }
+    }
+    Component {
+        id: macOSScrollFadeComponent
+        ScrollFadeMacOS {
+            topInset: root.headerOverlap
+            bottomInset: root.statusBarOverlap
+        }
+    }
+
     property int cornerRadius: Config.borderRounding
     property bool blurEnabled: Config.blurEnabled
     property bool shadowEnabled: shadowPadding > 0
     property color csdShadowColor: Config.withAlpha(Theme.csdShadowColor, Theme.csdShadowColor.a * Config.windowOpacity)
     property bool nativeChrome: false
     property bool autoPlaceOnShow: true
-    property Component contentEffect: null
+    property Component contentEffect: (!nativeChrome && Config.ui.macOSStyle && Config.ui.scrollFadeEnabled) ? macOSScrollFadeComponent : null
     property Component searchBarComponent: SearchBar {
         commandView: root.commandView
     }
-    property Component statusBarComponent: LauncherStatusBar {
-        backdrop: root.popupBackdrop
-        windowRadius: root.cornerRadius
-        windowHeight: root._h
-        windowWidth: root._w
-        inset: root.appearance.contentInset
-    }
+    property Component statusBarComponent: (!nativeChrome && Config.ui.macOSStyle) ? macOSLinuxStatusBarComponent : standardStatusBarComponent
     readonly property Item commandView: (commandStack.currentItem as LauncherPage)?.view ?? null
     readonly property Item pageHeader: (commandView as LauncherView)?.header ?? null
     readonly property Item pageFooter: (commandView as LauncherView)?.footer ?? null
@@ -119,9 +149,9 @@ LauncherWindowBase {
             height: root.appearance.searchBarHeight + 2 * root.appearance.contentInset
             radius: root.cornerRadius
             overlay: true
-            borderColor: Config.withAlpha(Theme.mainWindowBorder, Config.windowOpacity)
-            borderWidth: Config.borderWidth
-            outerBorderColor: Config.withAlpha(Theme.mainWindowOuterBorder, Theme.mainWindowOuterBorder.a * Config.windowOpacity)
+            borderColor: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
+            borderWidth: root.appearance.innerBorderWidth
+            outerBorderColor: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
             outerBorderWidth: root.appearance.outerBorderWidth
         }
 
@@ -147,8 +177,8 @@ LauncherWindowBase {
 
             HorizontalLoadingBar {
                 Layout.fillWidth: true
-                implicitHeight: Launcher.searchVisible ? 1 : 0
-                visible: Launcher.searchVisible && !Launcher.compacted
+                implicitHeight: Launcher.searchVisible ? Config.ui.searchBarDividerHeight : 0
+                visible: Launcher.searchVisible && !Launcher.compacted && Config.ui.searchBarDividerHeight > 0
                 loading: Launcher.isLoading
                 dividerVisible: root.appearance.searchDividerVisible
             }
@@ -168,7 +198,7 @@ LauncherWindowBase {
                         objectName: "contentArea"
                         width: contentViewport.width
                         height: root.appearance.floatingStatusBar ? contentViewport.height : parent.height
-                        layer.enabled: root.contentEffect !== null
+                        layer.enabled: root.contentEffect !== null && root.visible
                         layer.effect: root.contentEffect
 
                         StackView {
@@ -248,9 +278,9 @@ LauncherWindowBase {
             anchors.fill: parent
             radius: root.cornerRadius
             overlay: true
-            borderColor: Config.withAlpha(Theme.mainWindowBorder, Config.windowOpacity)
-            borderWidth: Config.borderWidth
-            outerBorderColor: Config.withAlpha(Theme.mainWindowOuterBorder, Theme.mainWindowOuterBorder.a * Config.windowOpacity)
+            borderColor: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
+            borderWidth: root.appearance.innerBorderWidth
+            outerBorderColor: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
             outerBorderWidth: root.appearance.outerBorderWidth
         }
 
@@ -265,17 +295,17 @@ LauncherWindowBase {
 
         ActionPanelPopover {
             id: actionPanelPopover
-            parent: (floatingStatusBar.item as LauncherStatusBar)?.popupAnchor ?? floatingStatusBar
+            parent: (floatingStatusBar.item as LauncherStatusBar)?.popupAnchor ?? (floatingStatusBar.item as LauncherStatusBarMacOSLinux)?.popupAnchor ?? floatingStatusBar
             controller: Launcher.actionPanel
-            maxHeight: Math.round(root.height * 0.55)
+            maxHeight: Math.round(root.height * Config.ui.actionPanelMaxHeightRatio)
         }
 
         ActionPanelPopover {
             id: footerMenuPopover
-            parent: (floatingStatusBar.item as LauncherStatusBar)?.popupAnchor ?? floatingStatusBar
+            parent: (floatingStatusBar.item as LauncherStatusBar)?.popupAnchor ?? (floatingStatusBar.item as LauncherStatusBarMacOSLinux)?.popupAnchor ?? floatingStatusBar
             controller: Launcher.footerPanel
             alignLeft: true
-            maxHeight: Math.round(root.height * 0.55)
+            maxHeight: Math.round(root.height * Config.ui.actionPanelMaxHeightRatio)
         }
 
         MouseArea {

@@ -676,6 +676,7 @@ set(SRCS
 	src/services/media-control/dummy-media-control.hpp
 
 	src/config/config.hpp
+	src/config/ui-layout-config.hpp
 	src/config/config.cpp
 
 	src/builtins/vicinae/local-storage-model.hpp
@@ -850,6 +851,8 @@ set(SRCS
 	src/ui/quick/vici-image-item.hpp
 	src/ui/quick/vici-image-item.cpp
 	src/ui/bridges/config-bridge.hpp
+	src/ui/bridges/ui-layout-bridge.hpp
+	src/ui/bridges/ui-layout-bridge.cpp
 	src/ui/bridges/theme-bridge.hpp
 	src/ui/bridges/keyboard-bridge.hpp
 	src/ui/bridges/global-shortcut-bridge.hpp
@@ -1434,7 +1437,10 @@ set(VICINAE_QML_FILES
 	src/ui/qml/launcher/LauncherWindow.qml
 	src/ui/qml/launcher/LauncherWindowBase.qml
 	src/ui/qml/launcher/LauncherAppearance.qml
+	src/ui/qml/launcher/LauncherAppearanceMacOSLinux.qml
 	src/ui/qml/launcher/LauncherStatusBar.qml
+	src/ui/qml/launcher/LauncherStatusBarMacOSLinux.qml
+	src/ui/qml/launcher/ScrollFadeMacOS.qml
 	src/ui/qml/controls/PopupMaterial.qml
 	src/ui/qml/controls/PopupItemBackground.qml
 	src/ui/qml/controls/PopupMaterialStyle.qml
@@ -1652,7 +1658,6 @@ if(APPLE)
 	list(APPEND VICINAE_QML_FILES
 		src/ui/qml/launcher/LauncherWindowMacOS.qml
 		src/ui/qml/launcher/LauncherAppearanceMacOS.qml
-		src/ui/qml/launcher/ScrollFadeMacOS.qml
 		src/ui/qml/controls/RoundedClipMacOS.qml
 		src/ui/qml/launcher/SearchBarMacOS.qml
 		src/ui/qml/launcher/LauncherStatusBarMacOS.qml

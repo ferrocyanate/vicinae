@@ -1,6 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
+#include <glaze/json.hpp>
 #include "../src/builtins/browser/browser-icons-registry.hpp"
 #include "../src/builtins/browser/browser-shortcuts-registry.hpp"
+#include "../src/config/ui-layout-config.hpp"
 #include "../src/services/browser-extension/browser-preferences.hpp"
 #include "../src/services/browser-extension/url-utils.hpp"
 #include "../src/services/browser-extension/local-state-store.hpp"
@@ -321,4 +323,57 @@ TEST_CASE("BrowserIconsRegistry validates icons, hex/named colors, and persists 
   }
 
   std::filesystem::remove(tempFile);
+}
+
+TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_case keys", "[ui-config]") {
+  const std::string json = R"json({
+    "overlay_search_bar": true,
+    "border": { "inner_width": 2, "pill_outer_alpha": 0.4 },
+    "search_bar": {
+      "margin_left": 20,
+      "leading_icon": { "enabled": true, "name": "raycast", "size": 18, "offset_x": 2 }
+    },
+    "list": { "item_spacing": 6, "icon_size": 24, "accessory_icon_size": 16 },
+    "selection": { "color": "#3b82f6", "opacity": 0.2, "subtitle_color": "#e2e8f0" },
+    "hover": { "opacity": 0.08, "subtitle_color": "#cbd5e1" },
+    "typography": { "title_size": 12.5, "subtitle_size": 10.0 },
+    "keycaps": { "height": 22, "icon_size": 16, "status_bar_icon_size": 15 },
+    "status_bar": { "pill_height": 38, "morph_duration_ms": 200, "toast_glow_fade_stop": 0.65 },
+    "popups": { "action_panel_radius": 16, "blur_enabled": true, "frosted_opacity": 0.7 }
+  })json";
+
+  config::Partial<config::UiLayoutConfig> patch;
+  const auto readErr = glz::read_json(patch, json);
+  REQUIRE_FALSE(readErr);
+
+  config::UiLayoutConfig defaults;
+  std::string mergedBuf;
+  REQUIRE_FALSE(glz::write_json(glz::merge{defaults, patch}, mergedBuf));
+
+  config::UiLayoutConfig merged;
+  REQUIRE_FALSE(glz::read_json(merged, mergedBuf));
+
+  CHECK(merged.overlaySearchBar);
+  CHECK(merged.scrollFadeEnabled);
+  CHECK(merged.border.innerWidth == 2);
+  CHECK(merged.border.outerWidth == 1);
+  CHECK(merged.searchBar.marginLeft == 20);
+  CHECK(merged.searchBar.marginRight == 16);
+  CHECK(merged.searchBar.leadingIcon.enabled);
+  CHECK(merged.searchBar.leadingIcon.name == "raycast");
+  CHECK(merged.searchBar.leadingIcon.size == 18);
+  CHECK(merged.searchBar.leadingIcon.offsetX == 2);
+  CHECK(merged.list.itemSpacing == 6);
+  CHECK(merged.list.itemHeight == 38);
+  CHECK(merged.list.iconSize == 24);
+  CHECK(merged.list.accessoryIconSize == 16);
+  CHECK(merged.selection.color == "#3b82f6");
+  CHECK(merged.selection.subtitleColor == "#e2e8f0");
+  CHECK(merged.hover.subtitleColor == "#cbd5e1");
+  CHECK(merged.typography.titleSize == 12.5F);
+  CHECK(merged.keycaps.iconSize == 16);
+  CHECK(merged.keycaps.statusBarIconSize == 15);
+  CHECK(merged.statusBar.pillHeight == 38);
+  CHECK(merged.statusBar.morphDurationMs == 200);
+  CHECK(merged.popups.actionPanelRadius == 16);
 }

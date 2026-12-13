@@ -15,6 +15,7 @@
 #include <QTimer>
 #include <string>
 #include <string_view>
+#include "config/ui-layout-config.hpp"
 
 namespace config {
 struct ProviderItemData {
@@ -161,6 +162,8 @@ struct WindowConfig {
   ClockConfig clock;
 
   std::string material = "auto";
+  std::string style = "macos";
+  UiLayoutConfig layout;
 
   // Corner radius is a window-level property, but historically lived under client_side_decorations.
   // Fall back to that value when the flat key is unset to keep older configs working.
@@ -223,6 +226,8 @@ template <> struct Partial<WindowConfig> {
   std::optional<Partial<LayerShellConfig>> layerShell;
   std::optional<std::string> material;
   std::optional<ClockConfig> clock;
+  std::optional<std::string> style;
+  std::optional<Partial<UiLayoutConfig>> layout;
 };
 
 struct FontConfig {

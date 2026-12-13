@@ -1,0 +1,513 @@
+#pragma once
+#include <glaze/util/key_transformers.hpp>
+#include <optional>
+#include <string>
+
+namespace config {
+
+template <typename T> struct Partial;
+
+struct BorderStyleConfig {
+  int innerWidth = -1;
+  int outerWidth = 1;
+  float innerAlpha = -1.0F;
+  float outerAlpha = -1.0F;
+  std::string innerColor;
+  std::string outerColor;
+
+  int pillInnerWidth = 1;
+  int pillOuterWidth = 1;
+  float pillInnerAlpha = -1.0F;
+  float pillOuterAlpha = -1.0F;
+  std::string pillInnerColor;
+  std::string pillOuterColor;
+
+  int hudInnerWidth = 1;
+  int hudOuterWidth = 1;
+  float hudInnerAlpha = -1.0F;
+  float hudOuterAlpha = -1.0F;
+  std::string hudInnerColor;
+  std::string hudOuterColor;
+};
+
+template <> struct Partial<BorderStyleConfig> {
+  std::optional<int> innerWidth;
+  std::optional<int> outerWidth;
+  std::optional<float> innerAlpha;
+  std::optional<float> outerAlpha;
+  std::optional<std::string> innerColor;
+  std::optional<std::string> outerColor;
+  std::optional<int> pillInnerWidth;
+  std::optional<int> pillOuterWidth;
+  std::optional<float> pillInnerAlpha;
+  std::optional<float> pillOuterAlpha;
+  std::optional<std::string> pillInnerColor;
+  std::optional<std::string> pillOuterColor;
+  std::optional<int> hudInnerWidth;
+  std::optional<int> hudOuterWidth;
+  std::optional<float> hudInnerAlpha;
+  std::optional<float> hudOuterAlpha;
+  std::optional<std::string> hudInnerColor;
+  std::optional<std::string> hudOuterColor;
+};
+
+struct SearchLeadingIconConfig {
+  bool enabled = false;
+  bool showOnSubpages = true;
+  std::string name = "raycast";
+  int size = 20;
+  int offsetX = 0;
+  int offsetY = 0;
+  int spacing = 10;
+  float opacity = 0.9F;
+  std::string color;
+};
+
+template <> struct Partial<SearchLeadingIconConfig> {
+  std::optional<bool> enabled;
+  std::optional<bool> showOnSubpages;
+  std::optional<std::string> name;
+  std::optional<int> size;
+  std::optional<int> offsetX;
+  std::optional<int> offsetY;
+  std::optional<int> spacing;
+  std::optional<float> opacity;
+  std::optional<std::string> color;
+};
+
+struct SearchBarLayoutConfig {
+  int height = 60;
+  int marginTop = 0;
+  int marginBottom = 0;
+  int marginLeft = 16;
+  int marginRight = 16;
+  int spacing = 12;
+  int completerSpacing = 4;
+  int backIconSize = 22;
+  int accessorySpacing = 8;
+  int accessoryMaxWidth = 220;
+  int dividerVisible = -1;
+  int dividerHeight = 1;
+  float textSize = 0.0F;
+  float textSizeScale = 1.2F;
+  int textWeight = 400;
+  SearchLeadingIconConfig leadingIcon;
+};
+
+template <> struct Partial<SearchBarLayoutConfig> {
+  std::optional<int> height;
+  std::optional<int> marginTop;
+  std::optional<int> marginBottom;
+  std::optional<int> marginLeft;
+  std::optional<int> marginRight;
+  std::optional<int> spacing;
+  std::optional<int> completerSpacing;
+  std::optional<int> backIconSize;
+  std::optional<int> accessorySpacing;
+  std::optional<int> accessoryMaxWidth;
+  std::optional<int> dividerVisible;
+  std::optional<int> dividerHeight;
+  std::optional<float> textSize;
+  std::optional<float> textSizeScale;
+  std::optional<int> textWeight;
+  std::optional<Partial<SearchLeadingIconConfig>> leadingIcon;
+};
+
+struct ListLayoutConfig {
+  int marginTop = 0;
+  int marginBottom = 0;
+  int marginLeft = 0;
+  int marginRight = 0;
+  int viewportTopPadding = 4;
+  int viewportBottomPadding = 4;
+
+  int itemHeight = 38;
+  int itemSpacing = 2;
+  int rowInset = 8;
+  int rowRadius = 10;
+  int rowLeftPadding = 12;
+  int rowRightPadding = 14;
+  int rowTopPadding = 0;
+  int rowBottomPadding = 0;
+  int rowIconSpacing = 10;
+  int rowTextSpacing = 6;
+  int shortcutLeadingSpace = 8;
+
+  int iconSize = 26;
+  int activeDotSize = 4;
+  int activeDotOffset = 1;
+  std::string activeDotColor;
+
+  int accessorySpacing = 6;
+  int accessoryIconSize = 18;
+  int accessoryInlineIconSize = 14;
+  int accessoryInlineGap = 4;
+  int accessoryHeight = 0;
+  int accessoryRadius = 4;
+  int accessoryPadX = 6;
+  int accessoryPadY = 3;
+  float accessoryFillAlpha = 0.20F;
+
+  float aliasFontDelta = -1.0F;
+  int aliasRadius = 4;
+  int quickAccessSize = 20;
+  int quickAccessRadius = 5;
+
+  int sectionHeaderHeight = 26;
+  int sectionLeftPadding = 16;
+  int sectionRightPadding = 16;
+
+  int calcHeight = 110;
+  int calcArrowSize = 20;
+};
+
+template <> struct Partial<ListLayoutConfig> {
+  std::optional<int> marginTop;
+  std::optional<int> marginBottom;
+  std::optional<int> marginLeft;
+  std::optional<int> marginRight;
+  std::optional<int> viewportTopPadding;
+  std::optional<int> viewportBottomPadding;
+  std::optional<int> itemHeight;
+  std::optional<int> itemSpacing;
+  std::optional<int> rowInset;
+  std::optional<int> rowRadius;
+  std::optional<int> rowLeftPadding;
+  std::optional<int> rowRightPadding;
+  std::optional<int> rowTopPadding;
+  std::optional<int> rowBottomPadding;
+  std::optional<int> rowIconSpacing;
+  std::optional<int> rowTextSpacing;
+  std::optional<int> shortcutLeadingSpace;
+  std::optional<int> iconSize;
+  std::optional<int> activeDotSize;
+  std::optional<int> activeDotOffset;
+  std::optional<std::string> activeDotColor;
+  std::optional<int> accessorySpacing;
+  std::optional<int> accessoryIconSize;
+  std::optional<int> accessoryInlineIconSize;
+  std::optional<int> accessoryInlineGap;
+  std::optional<int> accessoryHeight;
+  std::optional<int> accessoryRadius;
+  std::optional<int> accessoryPadX;
+  std::optional<int> accessoryPadY;
+  std::optional<float> accessoryFillAlpha;
+  std::optional<float> aliasFontDelta;
+  std::optional<int> aliasRadius;
+  std::optional<int> quickAccessSize;
+  std::optional<int> quickAccessRadius;
+  std::optional<int> sectionHeaderHeight;
+  std::optional<int> sectionLeftPadding;
+  std::optional<int> sectionRightPadding;
+  std::optional<int> calcHeight;
+  std::optional<int> calcArrowSize;
+};
+
+struct RowStateStyleConfig {
+  std::string color;
+  float opacity = -1.0F;
+  int borderWidth = 0;
+  std::string borderColor;
+  float borderOpacity = -1.0F;
+  std::string textColor;
+  std::string subtitleColor;
+  std::string accessoryTextColor;
+};
+
+template <> struct Partial<RowStateStyleConfig> {
+  std::optional<std::string> color;
+  std::optional<float> opacity;
+  std::optional<int> borderWidth;
+  std::optional<std::string> borderColor;
+  std::optional<float> borderOpacity;
+  std::optional<std::string> textColor;
+  std::optional<std::string> subtitleColor;
+  std::optional<std::string> accessoryTextColor;
+};
+
+struct TypographyConfig {
+  float titleSize = 0.0F;
+  float titleDelta = 0.0F;
+  int titleWeight = 400;
+  std::string titleColor;
+  float subtitleSize = 0.0F;
+  float subtitleDelta = 0.0F;
+  int subtitleWeight = 400;
+  std::string subtitleColor;
+  float accessorySize = 0.0F;
+  float accessoryDelta = 0.0F;
+  int accessoryWeight = 400;
+  float sectionSize = 0.0F;
+  float sectionDelta = 0.0F;
+  int sectionWeight = 600;
+  std::string sectionColor;
+};
+
+template <> struct Partial<TypographyConfig> {
+  std::optional<float> titleSize;
+  std::optional<float> titleDelta;
+  std::optional<int> titleWeight;
+  std::optional<std::string> titleColor;
+  std::optional<float> subtitleSize;
+  std::optional<float> subtitleDelta;
+  std::optional<int> subtitleWeight;
+  std::optional<std::string> subtitleColor;
+  std::optional<float> accessorySize;
+  std::optional<float> accessoryDelta;
+  std::optional<int> accessoryWeight;
+  std::optional<float> sectionSize;
+  std::optional<float> sectionDelta;
+  std::optional<int> sectionWeight;
+  std::optional<std::string> sectionColor;
+};
+
+struct KeycapsConfig {
+  int height = 20;
+  int statusBarHeight = 20;
+  int minWidth = 20;
+  int horizontalPadding = 6;
+  int compactPadding = 5;
+  int radius = 6;
+  int spacing = 4;
+  float fontSize = 0.0F;
+  float fontDelta = -0.25F;
+  int fontWeight = 500;
+  int iconSize = 14;
+  int statusBarIconSize = 14;
+  float surfaceAlpha = -1.0F;
+  float borderAlpha = -1.0F;
+  int borderWidth = 1;
+};
+
+template <> struct Partial<KeycapsConfig> {
+  std::optional<int> height;
+  std::optional<int> statusBarHeight;
+  std::optional<int> minWidth;
+  std::optional<int> horizontalPadding;
+  std::optional<int> compactPadding;
+  std::optional<int> radius;
+  std::optional<int> spacing;
+  std::optional<float> fontSize;
+  std::optional<float> fontDelta;
+  std::optional<int> fontWeight;
+  std::optional<int> iconSize;
+  std::optional<int> statusBarIconSize;
+  std::optional<float> surfaceAlpha;
+  std::optional<float> borderAlpha;
+  std::optional<int> borderWidth;
+};
+
+struct StatusBarLayoutConfig {
+  int pillHeight = 34;
+  int pillRadius = -1;
+  int horizontalInset = 10;
+  int bottomInset = 8;
+  int contentBottomInset = 14;
+  int pillGap = 8;
+  int pillPaddingX = 12;
+  int pillButtonHeight = 26;
+  int pillButtonRadius = -1;
+  int pillButtonPaddingX = 8;
+  int pillButtonSpacing = 6;
+  int barHeight = 48;
+  int menuButtonSize = 34;
+  int menuIconSize = 18;
+  int navIconSize = 18;
+  int navIconSpacing = 8;
+  int toastDotSize = 8;
+  int toastSpacing = 10;
+  float textSize = 0.0F;
+  int textWeight = 400;
+  int primaryTextWeight = 500;
+  bool blurEnabled = true;
+  int blurDownsample = 10;
+  int backdropPad = 64;
+  float backgroundOpacity = 0.72F;
+  std::string tintColor;
+  int morphDurationMs = 160;
+  float toastGlowPeakAlpha = 0.22F;
+  float toastGlowFadeStop = 0.70F;
+  int toastGlowInset = 3;
+};
+
+template <> struct Partial<StatusBarLayoutConfig> {
+  std::optional<int> pillHeight;
+  std::optional<int> pillRadius;
+  std::optional<int> horizontalInset;
+  std::optional<int> bottomInset;
+  std::optional<int> contentBottomInset;
+  std::optional<int> pillGap;
+  std::optional<int> pillPaddingX;
+  std::optional<int> pillButtonHeight;
+  std::optional<int> pillButtonRadius;
+  std::optional<int> pillButtonPaddingX;
+  std::optional<int> pillButtonSpacing;
+  std::optional<int> barHeight;
+  std::optional<int> menuButtonSize;
+  std::optional<int> menuIconSize;
+  std::optional<int> navIconSize;
+  std::optional<int> navIconSpacing;
+  std::optional<int> toastDotSize;
+  std::optional<int> toastSpacing;
+  std::optional<float> textSize;
+  std::optional<int> textWeight;
+  std::optional<int> primaryTextWeight;
+  std::optional<bool> blurEnabled;
+  std::optional<int> blurDownsample;
+  std::optional<int> backdropPad;
+  std::optional<float> backgroundOpacity;
+  std::optional<std::string> tintColor;
+  std::optional<int> morphDurationMs;
+  std::optional<float> toastGlowPeakAlpha;
+  std::optional<float> toastGlowFadeStop;
+  std::optional<int> toastGlowInset;
+};
+
+struct PopupsLayoutConfig {
+  int actionPanelWidth = 400;
+  float actionPanelMaxHeightRatio = 0.55F;
+  int actionPanelRadius = 14;
+  int actionPanelGap = 6;
+  int actionItemHeight = 32;
+  int actionItemSpacing = 2;
+  int actionItemRadius = 9;
+  int actionItemInset = 6;
+  int actionItemPaddingX = 16;
+  int actionIconSize = 18;
+  float actionTextSize = 0.0F;
+  int actionFilterHeight = 36;
+  int actionFilterIconSize = 14;
+
+  int dropdownMinWidth = 200;
+  int dropdownRadius = -1;
+  int dropdownItemHeight = 30;
+  int dropdownItemSpacing = 2;
+  int dropdownItemRadius = 8;
+  int dropdownIconSize = 16;
+  int dropdownSectionHeight = 24;
+  int dropdownFilterHeight = 28;
+
+  bool blurEnabled = true;
+  float backdropOpacity = 1.0F;
+  float opacity = 0.85F;
+  float frostedOpacity = 0.85F;
+  int borderInnerWidth = 1;
+  int borderOuterWidth = 1;
+  float borderInnerAlpha = -1.0F;
+  float borderOuterAlpha = -1.0F;
+};
+
+template <> struct Partial<PopupsLayoutConfig> {
+  std::optional<int> actionPanelWidth;
+  std::optional<float> actionPanelMaxHeightRatio;
+  std::optional<int> actionPanelRadius;
+  std::optional<int> actionPanelGap;
+  std::optional<int> actionItemHeight;
+  std::optional<int> actionItemSpacing;
+  std::optional<int> actionItemRadius;
+  std::optional<int> actionItemInset;
+  std::optional<int> actionItemPaddingX;
+  std::optional<int> actionIconSize;
+  std::optional<float> actionTextSize;
+  std::optional<int> actionFilterHeight;
+  std::optional<int> actionFilterIconSize;
+  std::optional<int> dropdownMinWidth;
+  std::optional<int> dropdownRadius;
+  std::optional<int> dropdownItemHeight;
+  std::optional<int> dropdownItemSpacing;
+  std::optional<int> dropdownItemRadius;
+  std::optional<int> dropdownIconSize;
+  std::optional<int> dropdownSectionHeight;
+  std::optional<int> dropdownFilterHeight;
+  std::optional<bool> blurEnabled;
+  std::optional<float> backdropOpacity;
+  std::optional<float> opacity;
+  std::optional<float> frostedOpacity;
+  std::optional<int> borderInnerWidth;
+  std::optional<int> borderOuterWidth;
+  std::optional<float> borderInnerAlpha;
+  std::optional<float> borderOuterAlpha;
+};
+
+struct GridLayoutConfig {
+  int itemRadius = 10;
+  int spacing = 8;
+  int horizontalPadding = 20;
+  int selectionBorderWidth = 2;
+  int hoverBorderWidth = 2;
+};
+
+template <> struct Partial<GridLayoutConfig> {
+  std::optional<int> itemRadius;
+  std::optional<int> spacing;
+  std::optional<int> horizontalPadding;
+  std::optional<int> selectionBorderWidth;
+  std::optional<int> hoverBorderWidth;
+};
+
+struct ScrollbarLayoutConfig {
+  int width = 6;
+  int radius = 3;
+  float opacity = 1.0F;
+  std::string color;
+};
+
+template <> struct Partial<ScrollbarLayoutConfig> {
+  std::optional<int> width;
+  std::optional<int> radius;
+  std::optional<float> opacity;
+  std::optional<std::string> color;
+};
+
+struct UiLayoutConfig {
+  bool scrollFadeEnabled = true;
+  bool overlaySearchBar = false;
+  BorderStyleConfig border;
+  SearchBarLayoutConfig searchBar;
+  ListLayoutConfig list;
+  RowStateStyleConfig selection;
+  RowStateStyleConfig hover;
+  TypographyConfig typography;
+  KeycapsConfig keycaps;
+  StatusBarLayoutConfig statusBar;
+  PopupsLayoutConfig popups;
+  GridLayoutConfig grid;
+  ScrollbarLayoutConfig scrollbar;
+};
+
+template <> struct Partial<UiLayoutConfig> {
+  std::optional<bool> scrollFadeEnabled;
+  std::optional<bool> overlaySearchBar;
+  std::optional<Partial<BorderStyleConfig>> border;
+  std::optional<Partial<SearchBarLayoutConfig>> searchBar;
+  std::optional<Partial<ListLayoutConfig>> list;
+  std::optional<Partial<RowStateStyleConfig>> selection;
+  std::optional<Partial<RowStateStyleConfig>> hover;
+  std::optional<Partial<TypographyConfig>> typography;
+  std::optional<Partial<KeycapsConfig>> keycaps;
+  std::optional<Partial<StatusBarLayoutConfig>> statusBar;
+  std::optional<Partial<PopupsLayoutConfig>> popups;
+  std::optional<Partial<GridLayoutConfig>> grid;
+  std::optional<Partial<ScrollbarLayoutConfig>> scrollbar;
+};
+
+} // namespace config
+
+#define VICINAE_UI_SNAKE_CASIFY(T)                                                                           \
+  template <> struct glz::meta<T> : glz::snake_case {};                                                      \
+  template <> struct glz::meta<config::Partial<T>> : glz::snake_case {};
+
+VICINAE_UI_SNAKE_CASIFY(config::BorderStyleConfig);
+VICINAE_UI_SNAKE_CASIFY(config::SearchLeadingIconConfig);
+VICINAE_UI_SNAKE_CASIFY(config::SearchBarLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::ListLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::RowStateStyleConfig);
+VICINAE_UI_SNAKE_CASIFY(config::TypographyConfig);
+VICINAE_UI_SNAKE_CASIFY(config::KeycapsConfig);
+VICINAE_UI_SNAKE_CASIFY(config::StatusBarLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::PopupsLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::GridLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::ScrollbarLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::UiLayoutConfig);
+
+#undef VICINAE_UI_SNAKE_CASIFY

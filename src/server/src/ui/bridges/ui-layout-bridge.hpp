@@ -1,0 +1,529 @@
+#pragma once
+#include "config/config.hpp"
+#include "ui/image/image-url.hpp"
+#include <QColor>
+#include <QObject>
+#include <QtQml/qqmlregistration.h>
+#include <string>
+
+class UiLayoutBridge : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_UNCREATABLE("")
+
+  Q_PROPERTY(QString windowStyle READ windowStyle NOTIFY changed)
+  Q_PROPERTY(bool macOSStyle READ macOSStyle NOTIFY changed)
+  Q_PROPERTY(bool scrollFadeEnabled READ scrollFadeEnabled NOTIFY changed)
+  Q_PROPERTY(bool overlaySearchBar READ overlaySearchBar NOTIFY changed)
+
+  // Borders (window, pills, HUD)
+  Q_PROPERTY(int borderInnerWidth READ borderInnerWidth NOTIFY changed)
+  Q_PROPERTY(int borderOuterWidth READ borderOuterWidth NOTIFY changed)
+  Q_PROPERTY(qreal borderInnerAlpha READ borderInnerAlpha NOTIFY changed)
+  Q_PROPERTY(qreal borderOuterAlpha READ borderOuterAlpha NOTIFY changed)
+  Q_PROPERTY(bool hasBorderInnerColor READ hasBorderInnerColor NOTIFY changed)
+  Q_PROPERTY(QColor borderInnerColor READ borderInnerColor NOTIFY changed)
+  Q_PROPERTY(bool hasBorderOuterColor READ hasBorderOuterColor NOTIFY changed)
+  Q_PROPERTY(QColor borderOuterColor READ borderOuterColor NOTIFY changed)
+
+  Q_PROPERTY(int pillInnerWidth READ pillInnerWidth NOTIFY changed)
+  Q_PROPERTY(int pillOuterWidth READ pillOuterWidth NOTIFY changed)
+  Q_PROPERTY(qreal pillInnerAlpha READ pillInnerAlpha NOTIFY changed)
+  Q_PROPERTY(qreal pillOuterAlpha READ pillOuterAlpha NOTIFY changed)
+  Q_PROPERTY(bool hasPillInnerColor READ hasPillInnerColor NOTIFY changed)
+  Q_PROPERTY(QColor pillInnerColor READ pillInnerColor NOTIFY changed)
+  Q_PROPERTY(bool hasPillOuterColor READ hasPillOuterColor NOTIFY changed)
+  Q_PROPERTY(QColor pillOuterColor READ pillOuterColor NOTIFY changed)
+
+  Q_PROPERTY(int hudInnerWidth READ hudInnerWidth NOTIFY changed)
+  Q_PROPERTY(int hudOuterWidth READ hudOuterWidth NOTIFY changed)
+  Q_PROPERTY(qreal hudInnerAlpha READ hudInnerAlpha NOTIFY changed)
+  Q_PROPERTY(qreal hudOuterAlpha READ hudOuterAlpha NOTIFY changed)
+  Q_PROPERTY(bool hasHudInnerColor READ hasHudInnerColor NOTIFY changed)
+  Q_PROPERTY(QColor hudInnerColor READ hudInnerColor NOTIFY changed)
+  Q_PROPERTY(bool hasHudOuterColor READ hasHudOuterColor NOTIFY changed)
+  Q_PROPERTY(QColor hudOuterColor READ hudOuterColor NOTIFY changed)
+
+  // SearchBar
+  Q_PROPERTY(int searchBarHeight READ searchBarHeight NOTIFY changed)
+  Q_PROPERTY(int searchBarMarginTop READ searchBarMarginTop NOTIFY changed)
+  Q_PROPERTY(int searchBarMarginBottom READ searchBarMarginBottom NOTIFY changed)
+  Q_PROPERTY(int searchBarMarginLeft READ searchBarMarginLeft NOTIFY changed)
+  Q_PROPERTY(int searchBarMarginRight READ searchBarMarginRight NOTIFY changed)
+  Q_PROPERTY(int searchBarSpacing READ searchBarSpacing NOTIFY changed)
+  Q_PROPERTY(int searchBarCompleterSpacing READ searchBarCompleterSpacing NOTIFY changed)
+  Q_PROPERTY(int searchBarBackIconSize READ searchBarBackIconSize NOTIFY changed)
+  Q_PROPERTY(int searchBarAccessorySpacing READ searchBarAccessorySpacing NOTIFY changed)
+  Q_PROPERTY(int searchBarAccessoryMaxWidth READ searchBarAccessoryMaxWidth NOTIFY changed)
+  Q_PROPERTY(int searchBarDividerVisible READ searchBarDividerVisible NOTIFY changed)
+  Q_PROPERTY(int searchBarDividerHeight READ searchBarDividerHeight NOTIFY changed)
+  Q_PROPERTY(qreal searchBarTextSize READ searchBarTextSize NOTIFY changed)
+  Q_PROPERTY(qreal searchBarTextSizeScale READ searchBarTextSizeScale NOTIFY changed)
+  Q_PROPERTY(int searchBarTextWeight READ searchBarTextWeight NOTIFY changed)
+
+  Q_PROPERTY(bool searchLeadingIconEnabled READ searchLeadingIconEnabled NOTIFY changed)
+  Q_PROPERTY(bool searchLeadingIconOnSubpages READ searchLeadingIconOnSubpages NOTIFY changed)
+  Q_PROPERTY(QString searchLeadingIconName READ searchLeadingIconName NOTIFY changed)
+  Q_PROPERTY(ImageUrl searchLeadingIcon READ searchLeadingIcon NOTIFY changed)
+  Q_PROPERTY(bool searchLeadingIconKeepOriginalColor READ searchLeadingIconKeepOriginalColor NOTIFY changed)
+  Q_PROPERTY(int searchLeadingIconSize READ searchLeadingIconSize NOTIFY changed)
+  Q_PROPERTY(int searchLeadingIconOffsetX READ searchLeadingIconOffsetX NOTIFY changed)
+  Q_PROPERTY(int searchLeadingIconOffsetY READ searchLeadingIconOffsetY NOTIFY changed)
+  Q_PROPERTY(int searchLeadingIconSpacing READ searchLeadingIconSpacing NOTIFY changed)
+  Q_PROPERTY(qreal searchLeadingIconOpacity READ searchLeadingIconOpacity NOTIFY changed)
+  Q_PROPERTY(bool hasSearchLeadingIconColor READ hasSearchLeadingIconColor NOTIFY changed)
+  Q_PROPERTY(QColor searchLeadingIconColor READ searchLeadingIconColor NOTIFY changed)
+
+  // List & Item geometry
+  Q_PROPERTY(int listMarginTop READ listMarginTop NOTIFY changed)
+  Q_PROPERTY(int listMarginBottom READ listMarginBottom NOTIFY changed)
+  Q_PROPERTY(int listMarginLeft READ listMarginLeft NOTIFY changed)
+  Q_PROPERTY(int listMarginRight READ listMarginRight NOTIFY changed)
+  Q_PROPERTY(int listViewportTopPadding READ listViewportTopPadding NOTIFY changed)
+  Q_PROPERTY(int listViewportBottomPadding READ listViewportBottomPadding NOTIFY changed)
+  Q_PROPERTY(int listItemHeight READ listItemHeight NOTIFY changed)
+  Q_PROPERTY(int listItemSpacing READ listItemSpacing NOTIFY changed)
+  Q_PROPERTY(int listRowInset READ listRowInset NOTIFY changed)
+  Q_PROPERTY(int listRowRadius READ listRowRadius NOTIFY changed)
+  Q_PROPERTY(int listRowLeftPadding READ listRowLeftPadding NOTIFY changed)
+  Q_PROPERTY(int listRowRightPadding READ listRowRightPadding NOTIFY changed)
+  Q_PROPERTY(int listRowTopPadding READ listRowTopPadding NOTIFY changed)
+  Q_PROPERTY(int listRowBottomPadding READ listRowBottomPadding NOTIFY changed)
+  Q_PROPERTY(int listRowIconSpacing READ listRowIconSpacing NOTIFY changed)
+  Q_PROPERTY(int listRowTextSpacing READ listRowTextSpacing NOTIFY changed)
+  Q_PROPERTY(int listShortcutLeadingSpace READ listShortcutLeadingSpace NOTIFY changed)
+
+  Q_PROPERTY(int listIconSize READ listIconSize NOTIFY changed)
+  Q_PROPERTY(int listActiveDotSize READ listActiveDotSize NOTIFY changed)
+  Q_PROPERTY(int listActiveDotOffset READ listActiveDotOffset NOTIFY changed)
+  Q_PROPERTY(bool hasListActiveDotColor READ hasListActiveDotColor NOTIFY changed)
+  Q_PROPERTY(QColor listActiveDotColor READ listActiveDotColor NOTIFY changed)
+
+  Q_PROPERTY(int accessorySpacing READ accessorySpacing NOTIFY changed)
+  Q_PROPERTY(int accessoryIconSize READ accessoryIconSize NOTIFY changed)
+  Q_PROPERTY(int accessoryInlineIconSize READ accessoryInlineIconSize NOTIFY changed)
+  Q_PROPERTY(int accessoryInlineGap READ accessoryInlineGap NOTIFY changed)
+  Q_PROPERTY(int accessoryHeight READ accessoryHeight NOTIFY changed)
+  Q_PROPERTY(int accessoryRadius READ accessoryRadius NOTIFY changed)
+  Q_PROPERTY(int accessoryPadX READ accessoryPadX NOTIFY changed)
+  Q_PROPERTY(int accessoryPadY READ accessoryPadY NOTIFY changed)
+  Q_PROPERTY(qreal accessoryFillAlpha READ accessoryFillAlpha NOTIFY changed)
+
+  Q_PROPERTY(qreal aliasFontDelta READ aliasFontDelta NOTIFY changed)
+  Q_PROPERTY(int aliasRadius READ aliasRadius NOTIFY changed)
+  Q_PROPERTY(int quickAccessSize READ quickAccessSize NOTIFY changed)
+  Q_PROPERTY(int quickAccessRadius READ quickAccessRadius NOTIFY changed)
+
+  Q_PROPERTY(int sectionHeaderHeight READ sectionHeaderHeight NOTIFY changed)
+  Q_PROPERTY(int sectionLeftPadding READ sectionLeftPadding NOTIFY changed)
+  Q_PROPERTY(int sectionRightPadding READ sectionRightPadding NOTIFY changed)
+  Q_PROPERTY(int calcHeight READ calcHeight NOTIFY changed)
+  Q_PROPERTY(int calcArrowSize READ calcArrowSize NOTIFY changed)
+
+  // Selection & Hover styling
+  Q_PROPERTY(bool hasSelectionColor READ hasSelectionColor NOTIFY changed)
+  Q_PROPERTY(QColor selectionColor READ selectionColor NOTIFY changed)
+  Q_PROPERTY(qreal selectionOpacity READ selectionOpacity NOTIFY changed)
+  Q_PROPERTY(int selectionBorderWidth READ selectionBorderWidth NOTIFY changed)
+  Q_PROPERTY(bool hasSelectionBorderColor READ hasSelectionBorderColor NOTIFY changed)
+  Q_PROPERTY(QColor selectionBorderColor READ selectionBorderColor NOTIFY changed)
+  Q_PROPERTY(qreal selectionBorderOpacity READ selectionBorderOpacity NOTIFY changed)
+  Q_PROPERTY(bool hasSelectionTextColor READ hasSelectionTextColor NOTIFY changed)
+  Q_PROPERTY(QColor selectionTextColor READ selectionTextColor NOTIFY changed)
+  Q_PROPERTY(bool hasSelectionSubtitleColor READ hasSelectionSubtitleColor NOTIFY changed)
+  Q_PROPERTY(QColor selectionSubtitleColor READ selectionSubtitleColor NOTIFY changed)
+  Q_PROPERTY(bool hasSelectionAccessoryTextColor READ hasSelectionAccessoryTextColor NOTIFY changed)
+  Q_PROPERTY(QColor selectionAccessoryTextColor READ selectionAccessoryTextColor NOTIFY changed)
+
+  Q_PROPERTY(bool hasHoverColor READ hasHoverColor NOTIFY changed)
+  Q_PROPERTY(QColor hoverColor READ hoverColor NOTIFY changed)
+  Q_PROPERTY(qreal hoverOpacity READ hoverOpacity NOTIFY changed)
+  Q_PROPERTY(int hoverBorderWidth READ hoverBorderWidth NOTIFY changed)
+  Q_PROPERTY(bool hasHoverBorderColor READ hasHoverBorderColor NOTIFY changed)
+  Q_PROPERTY(QColor hoverBorderColor READ hoverBorderColor NOTIFY changed)
+  Q_PROPERTY(qreal hoverBorderOpacity READ hoverBorderOpacity NOTIFY changed)
+  Q_PROPERTY(bool hasHoverTextColor READ hasHoverTextColor NOTIFY changed)
+  Q_PROPERTY(QColor hoverTextColor READ hoverTextColor NOTIFY changed)
+  Q_PROPERTY(bool hasHoverSubtitleColor READ hasHoverSubtitleColor NOTIFY changed)
+  Q_PROPERTY(QColor hoverSubtitleColor READ hoverSubtitleColor NOTIFY changed)
+
+  // Typography
+  Q_PROPERTY(qreal titleFontSize READ titleFontSize NOTIFY changed)
+  Q_PROPERTY(qreal titleFontDelta READ titleFontDelta NOTIFY changed)
+  Q_PROPERTY(int titleFontWeight READ titleFontWeight NOTIFY changed)
+  Q_PROPERTY(bool hasTitleColor READ hasTitleColor NOTIFY changed)
+  Q_PROPERTY(QColor titleColor READ titleColor NOTIFY changed)
+
+  Q_PROPERTY(qreal subtitleFontSize READ subtitleFontSize NOTIFY changed)
+  Q_PROPERTY(qreal subtitleFontDelta READ subtitleFontDelta NOTIFY changed)
+  Q_PROPERTY(int subtitleFontWeight READ subtitleFontWeight NOTIFY changed)
+  Q_PROPERTY(bool hasSubtitleColor READ hasSubtitleColor NOTIFY changed)
+  Q_PROPERTY(QColor subtitleColor READ subtitleColor NOTIFY changed)
+
+  Q_PROPERTY(qreal accessoryFontSize READ accessoryFontSize NOTIFY changed)
+  Q_PROPERTY(qreal accessoryFontDelta READ accessoryFontDelta NOTIFY changed)
+  Q_PROPERTY(int accessoryFontWeight READ accessoryFontWeight NOTIFY changed)
+
+  Q_PROPERTY(qreal sectionFontSize READ sectionFontSize NOTIFY changed)
+  Q_PROPERTY(qreal sectionFontDelta READ sectionFontDelta NOTIFY changed)
+  Q_PROPERTY(int sectionFontWeight READ sectionFontWeight NOTIFY changed)
+  Q_PROPERTY(bool hasSectionColor READ hasSectionColor NOTIFY changed)
+  Q_PROPERTY(QColor sectionColor READ sectionColor NOTIFY changed)
+
+  // Keycaps & Enter icon
+  Q_PROPERTY(int keycapHeight READ keycapHeight NOTIFY changed)
+  Q_PROPERTY(int statusBarKeycapHeight READ statusBarKeycapHeight NOTIFY changed)
+  Q_PROPERTY(int keycapMinWidth READ keycapMinWidth NOTIFY changed)
+  Q_PROPERTY(int keycapHorizontalPadding READ keycapHorizontalPadding NOTIFY changed)
+  Q_PROPERTY(int keycapCompactPadding READ keycapCompactPadding NOTIFY changed)
+  Q_PROPERTY(int keycapRadius READ keycapRadius NOTIFY changed)
+  Q_PROPERTY(int keycapSpacing READ keycapSpacing NOTIFY changed)
+  Q_PROPERTY(qreal keycapFontSize READ keycapFontSize NOTIFY changed)
+  Q_PROPERTY(qreal keycapFontDelta READ keycapFontDelta NOTIFY changed)
+  Q_PROPERTY(int keycapFontWeight READ keycapFontWeight NOTIFY changed)
+  Q_PROPERTY(int keycapIconSize READ keycapIconSize NOTIFY changed)
+  Q_PROPERTY(int statusBarKeycapIconSize READ statusBarKeycapIconSize NOTIFY changed)
+  Q_PROPERTY(qreal keycapSurfaceAlpha READ keycapSurfaceAlpha NOTIFY changed)
+  Q_PROPERTY(qreal keycapBorderAlpha READ keycapBorderAlpha NOTIFY changed)
+  Q_PROPERTY(int keycapBorderWidth READ keycapBorderWidth NOTIFY changed)
+
+  // StatusBar pills
+  Q_PROPERTY(int statusBarPillHeight READ statusBarPillHeight NOTIFY changed)
+  Q_PROPERTY(int statusBarPillRadius READ statusBarPillRadius NOTIFY changed)
+  Q_PROPERTY(int statusBarHorizontalInset READ statusBarHorizontalInset NOTIFY changed)
+  Q_PROPERTY(int statusBarBottomInset READ statusBarBottomInset NOTIFY changed)
+  Q_PROPERTY(int statusBarContentBottomInset READ statusBarContentBottomInset NOTIFY changed)
+  Q_PROPERTY(int statusBarPillGap READ statusBarPillGap NOTIFY changed)
+  Q_PROPERTY(int statusBarPillPaddingX READ statusBarPillPaddingX NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonHeight READ statusBarPillButtonHeight NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonRadius READ statusBarPillButtonRadius NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonPaddingX READ statusBarPillButtonPaddingX NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonSpacing READ statusBarPillButtonSpacing NOTIFY changed)
+  Q_PROPERTY(int statusBarHeight READ statusBarHeight NOTIFY changed)
+  Q_PROPERTY(int statusBarMenuButtonSize READ statusBarMenuButtonSize NOTIFY changed)
+  Q_PROPERTY(int statusBarMenuIconSize READ statusBarMenuIconSize NOTIFY changed)
+  Q_PROPERTY(int statusBarNavIconSize READ statusBarNavIconSize NOTIFY changed)
+  Q_PROPERTY(int statusBarNavIconSpacing READ statusBarNavIconSpacing NOTIFY changed)
+  Q_PROPERTY(int statusBarToastDotSize READ statusBarToastDotSize NOTIFY changed)
+  Q_PROPERTY(int statusBarToastSpacing READ statusBarToastSpacing NOTIFY changed)
+  Q_PROPERTY(qreal statusBarTextSize READ statusBarTextSize NOTIFY changed)
+  Q_PROPERTY(int statusBarTextWeight READ statusBarTextWeight NOTIFY changed)
+  Q_PROPERTY(int statusBarPrimaryTextWeight READ statusBarPrimaryTextWeight NOTIFY changed)
+  Q_PROPERTY(bool statusBarBlurEnabled READ statusBarBlurEnabled NOTIFY changed)
+  Q_PROPERTY(int statusBarBlurDownsample READ statusBarBlurDownsample NOTIFY changed)
+  Q_PROPERTY(int statusBarBackdropPad READ statusBarBackdropPad NOTIFY changed)
+  Q_PROPERTY(qreal statusBarBackgroundOpacity READ statusBarBackgroundOpacity NOTIFY changed)
+  Q_PROPERTY(bool hasStatusBarTintColor READ hasStatusBarTintColor NOTIFY changed)
+  Q_PROPERTY(QColor statusBarTintColor READ statusBarTintColor NOTIFY changed)
+  Q_PROPERTY(int statusBarMorphDurationMs READ statusBarMorphDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal toastGlowPeakAlpha READ toastGlowPeakAlpha NOTIFY changed)
+  Q_PROPERTY(qreal toastGlowFadeStop READ toastGlowFadeStop NOTIFY changed)
+  Q_PROPERTY(int toastGlowInset READ toastGlowInset NOTIFY changed)
+
+  // Popups & Dropdowns
+  Q_PROPERTY(int actionPanelWidth READ actionPanelWidth NOTIFY changed)
+  Q_PROPERTY(qreal actionPanelMaxHeightRatio READ actionPanelMaxHeightRatio NOTIFY changed)
+  Q_PROPERTY(int actionPanelRadius READ actionPanelRadius NOTIFY changed)
+  Q_PROPERTY(int actionPanelGap READ actionPanelGap NOTIFY changed)
+  Q_PROPERTY(int actionItemHeight READ actionItemHeight NOTIFY changed)
+  Q_PROPERTY(int actionItemSpacing READ actionItemSpacing NOTIFY changed)
+  Q_PROPERTY(int actionItemRadius READ actionItemRadius NOTIFY changed)
+  Q_PROPERTY(int actionItemInset READ actionItemInset NOTIFY changed)
+  Q_PROPERTY(int actionItemPaddingX READ actionItemPaddingX NOTIFY changed)
+  Q_PROPERTY(int actionIconSize READ actionIconSize NOTIFY changed)
+  Q_PROPERTY(qreal actionTextSize READ actionTextSize NOTIFY changed)
+  Q_PROPERTY(int actionFilterHeight READ actionFilterHeight NOTIFY changed)
+  Q_PROPERTY(int actionFilterIconSize READ actionFilterIconSize NOTIFY changed)
+
+  Q_PROPERTY(int dropdownMinWidth READ dropdownMinWidth NOTIFY changed)
+  Q_PROPERTY(int dropdownRadius READ dropdownRadius NOTIFY changed)
+  Q_PROPERTY(int dropdownItemHeight READ dropdownItemHeight NOTIFY changed)
+  Q_PROPERTY(int dropdownItemSpacing READ dropdownItemSpacing NOTIFY changed)
+  Q_PROPERTY(int dropdownItemRadius READ dropdownItemRadius NOTIFY changed)
+  Q_PROPERTY(int dropdownIconSize READ dropdownIconSize NOTIFY changed)
+  Q_PROPERTY(int dropdownSectionHeight READ dropdownSectionHeight NOTIFY changed)
+  Q_PROPERTY(int dropdownFilterHeight READ dropdownFilterHeight NOTIFY changed)
+
+  Q_PROPERTY(bool popupBlurEnabled READ popupBlurEnabled NOTIFY changed)
+  Q_PROPERTY(qreal popupBackdropOpacity READ popupBackdropOpacity NOTIFY changed)
+  Q_PROPERTY(qreal popupOpacity READ popupOpacity NOTIFY changed)
+  Q_PROPERTY(qreal popupFrostedOpacity READ popupFrostedOpacity NOTIFY changed)
+  Q_PROPERTY(int popupBorderInnerWidth READ popupBorderInnerWidth NOTIFY changed)
+  Q_PROPERTY(int popupBorderOuterWidth READ popupBorderOuterWidth NOTIFY changed)
+  Q_PROPERTY(qreal popupBorderInnerAlpha READ popupBorderInnerAlpha NOTIFY changed)
+  Q_PROPERTY(qreal popupBorderOuterAlpha READ popupBorderOuterAlpha NOTIFY changed)
+
+  // Grid & Scrollbar
+  Q_PROPERTY(int gridItemRadius READ gridItemRadius NOTIFY changed)
+  Q_PROPERTY(int gridSpacing READ gridSpacing NOTIFY changed)
+  Q_PROPERTY(int gridHorizontalPadding READ gridHorizontalPadding NOTIFY changed)
+  Q_PROPERTY(int gridSelectionBorderWidth READ gridSelectionBorderWidth NOTIFY changed)
+  Q_PROPERTY(int gridHoverBorderWidth READ gridHoverBorderWidth NOTIFY changed)
+
+  Q_PROPERTY(int scrollbarWidth READ scrollbarWidth NOTIFY changed)
+  Q_PROPERTY(int scrollbarRadius READ scrollbarRadius NOTIFY changed)
+  Q_PROPERTY(qreal scrollbarOpacity READ scrollbarOpacity NOTIFY changed)
+  Q_PROPERTY(bool hasScrollbarColor READ hasScrollbarColor NOTIFY changed)
+  Q_PROPERTY(QColor scrollbarColor READ scrollbarColor NOTIFY changed)
+
+signals:
+  void changed();
+
+public:
+  explicit UiLayoutBridge(bool opaqueSurfaces = false, QObject *parent = nullptr);
+
+  QString windowStyle() const;
+  bool macOSStyle() const;
+  bool scrollFadeEnabled() const;
+  bool overlaySearchBar() const;
+
+  int borderInnerWidth() const;
+  int borderOuterWidth() const;
+  qreal borderInnerAlpha() const;
+  qreal borderOuterAlpha() const;
+  bool hasBorderInnerColor() const;
+  QColor borderInnerColor() const;
+  bool hasBorderOuterColor() const;
+  QColor borderOuterColor() const;
+
+  int pillInnerWidth() const;
+  int pillOuterWidth() const;
+  qreal pillInnerAlpha() const;
+  qreal pillOuterAlpha() const;
+  bool hasPillInnerColor() const;
+  QColor pillInnerColor() const;
+  bool hasPillOuterColor() const;
+  QColor pillOuterColor() const;
+
+  int hudInnerWidth() const;
+  int hudOuterWidth() const;
+  qreal hudInnerAlpha() const;
+  qreal hudOuterAlpha() const;
+  bool hasHudInnerColor() const;
+  QColor hudInnerColor() const;
+  bool hasHudOuterColor() const;
+  QColor hudOuterColor() const;
+
+  int searchBarHeight() const;
+  int searchBarMarginTop() const;
+  int searchBarMarginBottom() const;
+  int searchBarMarginLeft() const;
+  int searchBarMarginRight() const;
+  int searchBarSpacing() const;
+  int searchBarCompleterSpacing() const;
+  int searchBarBackIconSize() const;
+  int searchBarAccessorySpacing() const;
+  int searchBarAccessoryMaxWidth() const;
+  int searchBarDividerVisible() const;
+  int searchBarDividerHeight() const;
+  qreal searchBarTextSize() const;
+  qreal searchBarTextSizeScale() const;
+  int searchBarTextWeight() const;
+
+  bool searchLeadingIconEnabled() const;
+  bool searchLeadingIconOnSubpages() const;
+  QString searchLeadingIconName() const;
+  ImageUrl searchLeadingIcon() const;
+  bool searchLeadingIconKeepOriginalColor() const;
+  int searchLeadingIconSize() const;
+  int searchLeadingIconOffsetX() const;
+  int searchLeadingIconOffsetY() const;
+  int searchLeadingIconSpacing() const;
+  qreal searchLeadingIconOpacity() const;
+  bool hasSearchLeadingIconColor() const;
+  QColor searchLeadingIconColor() const;
+
+  int listMarginTop() const;
+  int listMarginBottom() const;
+  int listMarginLeft() const;
+  int listMarginRight() const;
+  int listViewportTopPadding() const;
+  int listViewportBottomPadding() const;
+  int listItemHeight() const;
+  int listItemSpacing() const;
+  int listRowInset() const;
+  int listRowRadius() const;
+  int listRowLeftPadding() const;
+  int listRowRightPadding() const;
+  int listRowTopPadding() const;
+  int listRowBottomPadding() const;
+  int listRowIconSpacing() const;
+  int listRowTextSpacing() const;
+  int listShortcutLeadingSpace() const;
+
+  int listIconSize() const;
+  int listActiveDotSize() const;
+  int listActiveDotOffset() const;
+  bool hasListActiveDotColor() const;
+  QColor listActiveDotColor() const;
+
+  int accessorySpacing() const;
+  int accessoryIconSize() const;
+  int accessoryInlineIconSize() const;
+  int accessoryInlineGap() const;
+  int accessoryHeight() const;
+  int accessoryRadius() const;
+  int accessoryPadX() const;
+  int accessoryPadY() const;
+  qreal accessoryFillAlpha() const;
+
+  qreal aliasFontDelta() const;
+  int aliasRadius() const;
+  int quickAccessSize() const;
+  int quickAccessRadius() const;
+
+  int sectionHeaderHeight() const;
+  int sectionLeftPadding() const;
+  int sectionRightPadding() const;
+  int calcHeight() const;
+  int calcArrowSize() const;
+
+  bool hasSelectionColor() const;
+  QColor selectionColor() const;
+  qreal selectionOpacity() const;
+  int selectionBorderWidth() const;
+  bool hasSelectionBorderColor() const;
+  QColor selectionBorderColor() const;
+  qreal selectionBorderOpacity() const;
+  bool hasSelectionTextColor() const;
+  QColor selectionTextColor() const;
+  bool hasSelectionSubtitleColor() const;
+  QColor selectionSubtitleColor() const;
+  bool hasSelectionAccessoryTextColor() const;
+  QColor selectionAccessoryTextColor() const;
+
+  bool hasHoverColor() const;
+  QColor hoverColor() const;
+  qreal hoverOpacity() const;
+  int hoverBorderWidth() const;
+  bool hasHoverBorderColor() const;
+  QColor hoverBorderColor() const;
+  qreal hoverBorderOpacity() const;
+  bool hasHoverTextColor() const;
+  QColor hoverTextColor() const;
+  bool hasHoverSubtitleColor() const;
+  QColor hoverSubtitleColor() const;
+
+  qreal titleFontSize() const;
+  qreal titleFontDelta() const;
+  int titleFontWeight() const;
+  bool hasTitleColor() const;
+  QColor titleColor() const;
+
+  qreal subtitleFontSize() const;
+  qreal subtitleFontDelta() const;
+  int subtitleFontWeight() const;
+  bool hasSubtitleColor() const;
+  QColor subtitleColor() const;
+
+  qreal accessoryFontSize() const;
+  qreal accessoryFontDelta() const;
+  int accessoryFontWeight() const;
+
+  qreal sectionFontSize() const;
+  qreal sectionFontDelta() const;
+  int sectionFontWeight() const;
+  bool hasSectionColor() const;
+  QColor sectionColor() const;
+
+  int keycapHeight() const;
+  int statusBarKeycapHeight() const;
+  int keycapMinWidth() const;
+  int keycapHorizontalPadding() const;
+  int keycapCompactPadding() const;
+  int keycapRadius() const;
+  int keycapSpacing() const;
+  qreal keycapFontSize() const;
+  qreal keycapFontDelta() const;
+  int keycapFontWeight() const;
+  int keycapIconSize() const;
+  int statusBarKeycapIconSize() const;
+  qreal keycapSurfaceAlpha() const;
+  qreal keycapBorderAlpha() const;
+  int keycapBorderWidth() const;
+
+  int statusBarPillHeight() const;
+  int statusBarPillRadius() const;
+  int statusBarHorizontalInset() const;
+  int statusBarBottomInset() const;
+  int statusBarContentBottomInset() const;
+  int statusBarPillGap() const;
+  int statusBarPillPaddingX() const;
+  int statusBarPillButtonHeight() const;
+  int statusBarPillButtonRadius() const;
+  int statusBarPillButtonPaddingX() const;
+  int statusBarPillButtonSpacing() const;
+  int statusBarHeight() const;
+  int statusBarMenuButtonSize() const;
+  int statusBarMenuIconSize() const;
+  int statusBarNavIconSize() const;
+  int statusBarNavIconSpacing() const;
+  int statusBarToastDotSize() const;
+  int statusBarToastSpacing() const;
+  qreal statusBarTextSize() const;
+  int statusBarTextWeight() const;
+  int statusBarPrimaryTextWeight() const;
+  bool statusBarBlurEnabled() const;
+  int statusBarBlurDownsample() const;
+  int statusBarBackdropPad() const;
+  qreal statusBarBackgroundOpacity() const;
+  bool hasStatusBarTintColor() const;
+  QColor statusBarTintColor() const;
+  int statusBarMorphDurationMs() const;
+  qreal toastGlowPeakAlpha() const;
+  qreal toastGlowFadeStop() const;
+  int toastGlowInset() const;
+
+  int actionPanelWidth() const;
+  qreal actionPanelMaxHeightRatio() const;
+  int actionPanelRadius() const;
+  int actionPanelGap() const;
+  int actionItemHeight() const;
+  int actionItemSpacing() const;
+  int actionItemRadius() const;
+  int actionItemInset() const;
+  int actionItemPaddingX() const;
+  int actionIconSize() const;
+  qreal actionTextSize() const;
+  int actionFilterHeight() const;
+  int actionFilterIconSize() const;
+
+  int dropdownMinWidth() const;
+  int dropdownRadius() const;
+  int dropdownItemHeight() const;
+  int dropdownItemSpacing() const;
+  int dropdownItemRadius() const;
+  int dropdownIconSize() const;
+  int dropdownSectionHeight() const;
+  int dropdownFilterHeight() const;
+
+  bool popupBlurEnabled() const;
+  qreal popupBackdropOpacity() const;
+  qreal popupOpacity() const;
+  qreal popupFrostedOpacity() const;
+  int popupBorderInnerWidth() const;
+  int popupBorderOuterWidth() const;
+  qreal popupBorderInnerAlpha() const;
+  qreal popupBorderOuterAlpha() const;
+
+  int gridItemRadius() const;
+  int gridSpacing() const;
+  int gridHorizontalPadding() const;
+  int gridSelectionBorderWidth() const;
+  int gridHoverBorderWidth() const;
+
+  int scrollbarWidth() const;
+  int scrollbarRadius() const;
+  qreal scrollbarOpacity() const;
+  bool hasScrollbarColor() const;
+  QColor scrollbarColor() const;
+
+private:
+  static const config::WindowConfig &winCfg();
+  static const config::UiLayoutConfig &uiCfg();
+  static bool parseColor(const std::string &hex, QColor *out = nullptr);
+  static QColor resolveColor(const std::string &hex);
+  static int clampWeight(int weight);
+
+  const bool m_opaqueSurfaces;
+};

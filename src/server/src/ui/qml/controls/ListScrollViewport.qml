@@ -25,6 +25,7 @@ ScrollViewport {
             return;
         _positioned = true;
         list.positionViewAtIndex(index, mode);
+        list.forceLayout();
         const first = list.itemAtIndex(index);
         const last = list.itemAtIndex(endIndex) ?? first;
         if (first && last)

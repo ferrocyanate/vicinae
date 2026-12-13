@@ -14,9 +14,9 @@ ViciPopover {
     closePolicy: Popup.CloseOnPressOutside
     itemAnimationEnabled: false
 
-    readonly property int _gap: 6
+    readonly property int _gap: Config.ui.actionPanelGap
 
-    width: 400
+    width: Config.ui.actionPanelWidth
     height: Math.min(stack.currentItem ? stack.currentItem.implicitHeight + 2 * padding : 300, root.maxHeight)
 
     x: root.alignLeft ? root._gap : (parent ? parent.width - width - root._gap : 0)
@@ -71,7 +71,7 @@ ViciPopover {
                     // qmllint enable missing-property
                 }
                 event.accepted = true;
-            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat) {
                 // qmllint disable missing-property
                 if (stack.currentItem && typeof stack.currentItem.activateCurrent === "function")
                     stack.currentItem.activateCurrent();

@@ -4,7 +4,7 @@ import Vicinae
 
 SelectableDelegate {
     id: root
-    height: 110
+    height: Config.ui.calcHeight
 
     required property string calcQuestion
     required property string calcQuestionUnit
@@ -75,8 +75,9 @@ SelectableDelegate {
 
         ViciImage {
             id: arrowIcon
-            width: 20
-            height: 20
+            width: Config.ui.calcArrowSize
+            height: Config.ui.calcArrowSize
+            sourceSize: Qt.size(width, height)
             anchors.centerIn: parent
             source: Img.icon(BuiltinIcon.ArrowRight).withFillColor(Theme.textMuted)
         }

@@ -105,6 +105,8 @@ Item {
             anchors.rightMargin: 12
             y: modelData.y - root.list.contentY - root.topInset + (modelData.height - height) / 2
             tokens: Keyboard.tokens(shortcutIndex === 9 ? Qt.Key_0 : Qt.Key_1 + shortcutIndex, Qt.ControlModifier)
+            keycapSize: Config.ui.quickAccessSize
+            keycapRadius: Config.ui.quickAccessRadius
             surfaceColor: Qt.tint(Theme.background, Config.withAlpha(contentColor, 0.08))
             transform: Translate {
                 x: root.active ? 0 : 8

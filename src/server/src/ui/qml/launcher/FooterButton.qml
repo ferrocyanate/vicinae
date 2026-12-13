@@ -39,13 +39,15 @@ Item {
             text: root.label
             color: root.highlighted ? Theme.foreground : Theme.textMuted
             font.family: Theme.fontFamily
-            font.pointSize: Theme.smallerFontSize
+            font.pointSize: Config.ui.statusBarTextSize > 0 ? Config.ui.statusBarTextSize : Theme.smallerFontSize
             anchors.verticalCenter: parent.verticalCenter
         }
 
         ShortcutBadge {
             visible: root.shortcutTokens && root.shortcutTokens.length > 0
             tokens: root.shortcutTokens
+            keycapSize: Config.ui.statusBarKeycapHeight
+            keycapIconSize: Config.ui.statusBarKeycapIconSize
             anchors.verticalCenter: parent.verticalCenter
         }
     }

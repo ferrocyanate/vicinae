@@ -4,6 +4,7 @@
 #include "config/config.hpp"
 #include "service-registry.hpp"
 #include "services/keybinding/keybinding-service.hpp"
+#include "ui/bridges/ui-layout-bridge.hpp"
 #include <QColor>
 #include <QObject>
 
@@ -38,6 +39,7 @@ private:
   Q_PROPERTY(bool floatingStatusBar READ floatingStatusBar NOTIFY changed)
   Q_PROPERTY(QString windowMaterial READ windowMaterial NOTIFY changed)
   Q_PROPERTY(QString popupMaterial READ popupMaterial NOTIFY changed)
+  Q_PROPERTY(UiLayoutBridge *ui READ ui CONSTANT)
 
 signals:
   void changed();
@@ -50,9 +52,12 @@ public:
   explicit ConfigBridge(QObject *parent) : ConfigBridge(TranslucentSurfaces, parent) {}
 
   explicit ConfigBridge(SurfaceMode mode, QObject *parent = nullptr)
-      : QObject(parent), m_opaqueSurfaces(mode == OpaqueSurfaces) {
-    connect(ServiceRegistry::instance()->config(), &config::Manager::configChanged, this,
-            [this] { emit changed(); });
+      : QObject(parent), m_opaqueSurfaces(mode == OpaqueSurfaces),
+        m_ui(new UiLayoutBridge(m_opaqueSurfaces, this)) {
+    connect(ServiceRegistry::instance()->config(), &config::Manager::configChanged, this, [this] {
+      emit m_ui->changed();
+      emit changed();
+    });
   }
 
   qreal windowOpacity() const {
@@ -122,6 +127,7 @@ public:
                                                    platform::supports(platform::Capability::WindowMaterial)));
   }
   bool floatingStatusBar() const { return cfg().launcherWindow.floatingStatusBar; }
+  UiLayoutBridge *ui() const { return m_ui; }
 
   Q_INVOKABLE static QColor withAlpha(const QColor &c, qreal alpha) {
     return QColor::fromRgbF(c.redF(), c.greenF(), c.blueF(), alpha);
@@ -131,4 +137,5 @@ private:
   static const config::ConfigValue &cfg() { return ServiceRegistry::instance()->config()->value(); }
 
   const bool m_opaqueSurfaces;
+  UiLayoutBridge *m_ui;
 };

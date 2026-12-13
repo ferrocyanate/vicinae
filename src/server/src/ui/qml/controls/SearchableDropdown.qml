@@ -21,8 +21,8 @@ Item {
     property real minimumWidth: 0
     property alias preferredPopupEdge: completionPopup.preferredEdge
     property alias popupAnchor: completionPopup.anchorItem
-    property string popupSurface: "dropdown"
-    property real popupMinimumWidth: compact ? 200 : 250
+    property string popupSurface: ((root.Window.window as LauncherWindow) !== null || root.compact) ? "popover" : "dropdown"
+    property real popupMinimumWidth: compact ? Config.ui.dropdownMinWidth : 250
     // Open above the trigger, starting at its left edge, shifting back only to stay within popupAnchor.
     property bool popupFollowsTrigger: false
     readonly property real preferredWidth: flat ? Math.ceil(triggerButton.implicitWidth) : Math.max(triggerButton.implicitWidth, minimumWidth)
