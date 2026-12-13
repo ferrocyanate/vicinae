@@ -101,6 +101,7 @@ SelectableDelegate {
                 anchors.left: subtitleText.visible ? subtitleText.right : titleText.right
                 anchors.leftMargin: visible ? textRow.spacing : 0
                 anchors.verticalCenter: parent.verticalCenter
+                renderSpaceIcon: true
                 text: root.itemAlias
             }
 

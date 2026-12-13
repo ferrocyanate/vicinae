@@ -189,52 +189,63 @@ LauncherWindowBase {
                 Layout.fillHeight: true
 
                 readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
-                readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar
+                readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
                 readonly property bool _pillCutoutActive: _pillCutoutCapable && !Launcher.compacted && !Launcher.hasOverlay && floatingStatusBar.visible && _macBar !== null && root.statusBarOverlap > 0
 
+                // Mask items remain effectively visible (hidden in main pass via ShaderEffectSource.hideSource) so
+                // live opacity/visibility transitions like menuPill always repaint the inverted cutout texture.
                 Item {
-                    id: statusBarCutoutMask
+                    id: statusBarCutoutMaskItems
                     width: Math.max(1, contentClipper.width)
                     height: Math.max(1, contentClipper.height)
-                    visible: false
-                    layer.enabled: contentViewport._pillCutoutCapable
+                    z: -10
+                    visible: contentViewport._pillCutoutCapable
+                    enabled: false
 
                     readonly property real _barTopY: contentClipper.height - root.statusBarOverlap
                     readonly property int _cutInset: Config.ui.pillOuterWidth
 
                     Rectangle {
                         readonly property LauncherStatusBarMacOSLinux bar: contentViewport._macBar
-                        visible: contentViewport._pillCutoutActive && bar !== null && bar.menuPillVisible
-                        x: (bar?.menuPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMask._cutInset
-                        y: statusBarCutoutMask._barTopY + (bar?.menuPillRect.y ?? 0) + statusBarCutoutMask._cutInset
-                        width: Math.max(0, (bar?.menuPillRect.width ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        height: Math.max(0, (bar?.menuPillRect.height ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        radius: Math.max(0, (bar?.menuPillRadius ?? 0) - statusBarCutoutMask._cutInset)
+                        readonly property bool active: contentViewport._pillCutoutActive && bar !== null && bar.menuPillVisible
+                        x: (bar?.menuPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMaskItems._cutInset
+                        y: statusBarCutoutMaskItems._barTopY + (bar?.menuPillRect.y ?? 0) + statusBarCutoutMaskItems._cutInset
+                        width: active ? Math.max(0, (bar?.menuPillRect.width ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        height: active ? Math.max(0, (bar?.menuPillRect.height ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        radius: Math.max(0, (bar?.menuPillRadius ?? 0) - statusBarCutoutMaskItems._cutInset)
                         opacity: bar?.menuPillOpacity ?? 0
                         color: "white"
                     }
 
                     Rectangle {
                         readonly property LauncherStatusBarMacOSLinux bar: contentViewport._macBar
-                        visible: contentViewport._pillCutoutActive && bar !== null && bar.statusPillVisible
-                        x: (bar?.statusPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMask._cutInset
-                        y: statusBarCutoutMask._barTopY + (bar?.statusPillRect.y ?? 0) + statusBarCutoutMask._cutInset
-                        width: Math.max(0, (bar?.statusPillRect.width ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        height: Math.max(0, (bar?.statusPillRect.height ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        radius: Math.max(0, (bar?.statusPillRadius ?? 0) - statusBarCutoutMask._cutInset)
+                        readonly property bool active: contentViewport._pillCutoutActive && bar !== null && bar.statusPillVisible
+                        x: (bar?.statusPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMaskItems._cutInset
+                        y: statusBarCutoutMaskItems._barTopY + (bar?.statusPillRect.y ?? 0) + statusBarCutoutMaskItems._cutInset
+                        width: active ? Math.max(0, (bar?.statusPillRect.width ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        height: active ? Math.max(0, (bar?.statusPillRect.height ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        radius: Math.max(0, (bar?.statusPillRadius ?? 0) - statusBarCutoutMaskItems._cutInset)
                         color: "white"
                     }
 
                     Rectangle {
                         readonly property LauncherStatusBarMacOSLinux bar: contentViewport._macBar
-                        visible: contentViewport._pillCutoutActive && bar !== null && bar.actionPillVisible
-                        x: (bar?.actionPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMask._cutInset
-                        y: statusBarCutoutMask._barTopY + (bar?.actionPillRect.y ?? 0) + statusBarCutoutMask._cutInset
-                        width: Math.max(0, (bar?.actionPillRect.width ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        height: Math.max(0, (bar?.actionPillRect.height ?? 0) - 2 * statusBarCutoutMask._cutInset)
-                        radius: Math.max(0, (bar?.actionPillRadius ?? 0) - statusBarCutoutMask._cutInset)
+                        readonly property bool active: contentViewport._pillCutoutActive && bar !== null && bar.actionPillVisible
+                        x: (bar?.actionPillRect.x ?? 0) - root.appearance.contentInset + statusBarCutoutMaskItems._cutInset
+                        y: statusBarCutoutMaskItems._barTopY + (bar?.actionPillRect.y ?? 0) + statusBarCutoutMaskItems._cutInset
+                        width: active ? Math.max(0, (bar?.actionPillRect.width ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        height: active ? Math.max(0, (bar?.actionPillRect.height ?? 0) - 2 * statusBarCutoutMaskItems._cutInset) : 0
+                        radius: Math.max(0, (bar?.actionPillRadius ?? 0) - statusBarCutoutMaskItems._cutInset)
                         color: "white"
                     }
+                }
+
+                ShaderEffectSource {
+                    id: statusBarCutoutMask
+                    visible: false
+                    live: true
+                    hideSource: true
+                    sourceItem: contentViewport._pillCutoutCapable ? statusBarCutoutMaskItems : null
                 }
 
                 Item {
@@ -242,7 +253,7 @@ LauncherWindowBase {
                     anchors.fill: parent
                     anchors.bottomMargin: (root.contentEffect === null || !root.appearance.floatingStatusBar) && floatingStatusBar.visible ? floatingStatusBar.height - root.appearance.contentInset : 0
                     clip: true
-                    layer.enabled: contentViewport._pillCutoutCapable && root.contentEffect !== null
+                    layer.enabled: contentViewport._pillCutoutCapable
                     layer.effect: MultiEffect {
                         autoPaddingEnabled: false
                         maskEnabled: true

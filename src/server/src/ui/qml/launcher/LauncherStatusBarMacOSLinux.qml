@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import QtQuick.Shapes
 import Vicinae
 
 Item {
@@ -49,16 +50,16 @@ Item {
     readonly property bool showSeparateMenu: splitMenuAndNav
 
     readonly property alias popupAnchor: popupAnchorItem
-    readonly property bool menuPillVisible: menuPill.visible && menuPill.opacity > 0.01
+    readonly property bool menuPillVisible: menuPill.shown || menuPill.opacity > 0.01
     readonly property real menuPillOpacity: menuPill.opacity
     readonly property rect menuPillRect: Qt.rect(menuPill.x, menuPill.y, menuPill.width, menuPill.height)
     readonly property real menuPillRadius: root.menuRadius
 
-    readonly property bool statusPillVisible: statusPill.visible
+    readonly property bool statusPillVisible: statusPill.shown
     readonly property rect statusPillRect: Qt.rect(statusPill.x, statusPill.y, statusPill.width, statusPill.height)
     readonly property real statusPillRadius: statusPill.currentRadius
 
-    readonly property bool actionPillVisible: actionPill.visible
+    readonly property bool actionPillVisible: actionPill.shown
     readonly property rect actionPillRect: Qt.rect(actionPill.x, actionPill.y, actionPill.width, actionPill.height)
     readonly property real actionPillRadius: root.pillRadius
 
@@ -93,47 +94,56 @@ Item {
             Math.max(1, Math.round(root._capH / root.downsample)))
     }
 
-    // Declared ahead of blurArea with layer.enabled always true so Qt6's mask texture provider is valid on first frame.
-    // Inset mask rectangles inside outer border width so blur stays strictly within crisp pill borders.
+    // Mask source kept effectively visible (hidden in main pass via ShaderEffectSource.hideSource) so
+    // live animated pills like menuPill never miss dirty updates inside a visible:false layer container.
     Item {
-        id: statusBarBlurMask
+        id: statusBarBlurMaskItems
         x: blurArea.x
         y: blurArea.y
-        width: blurArea.width
-        height: blurArea.height
-        visible: false
-        layer.enabled: true
+        width: Math.max(1, blurArea.width)
+        height: Math.max(1, blurArea.height)
+        z: -10
+        visible: root._blurEnabled
+        enabled: false
 
         Rectangle {
-            visible: menuPill.visible && menuPill.opacity > 0.01 && menuPill.width > 2 * root.borderOuterW && menuPill.height > 2 * root.borderOuterW
+            readonly property bool active: root.menuPillVisible && menuPill.width > 2 * root.borderOuterW && menuPill.height > 2 * root.borderOuterW
             x: menuPill.x - blurArea.x + root.borderOuterW
             y: menuPill.y - blurArea.y + root.borderOuterW
-            width: Math.max(0, menuPill.width - 2 * root.borderOuterW)
-            height: Math.max(0, menuPill.height - 2 * root.borderOuterW)
+            width: active ? Math.max(0, menuPill.width - 2 * root.borderOuterW) : 0
+            height: active ? Math.max(0, menuPill.height - 2 * root.borderOuterW) : 0
             radius: Math.max(0, root.menuRadius - root.borderOuterW)
             color: "white"
             opacity: menuPill.opacity
         }
 
         Rectangle {
-            visible: statusPill.visible && statusPill.width > 2 * root.borderOuterW && statusPill.height > 2 * root.borderOuterW
+            readonly property bool active: statusPill.shown && statusPill.width > 2 * root.borderOuterW && statusPill.height > 2 * root.borderOuterW
             x: statusPill.x - blurArea.x + root.borderOuterW
             y: statusPill.y - blurArea.y + root.borderOuterW
-            width: Math.max(0, statusPill.width - 2 * root.borderOuterW)
-            height: Math.max(0, statusPill.height - 2 * root.borderOuterW)
+            width: active ? Math.max(0, statusPill.width - 2 * root.borderOuterW) : 0
+            height: active ? Math.max(0, statusPill.height - 2 * root.borderOuterW) : 0
             radius: Math.max(0, statusPill.currentRadius - root.borderOuterW)
             color: "white"
         }
 
         Rectangle {
-            visible: actionPill.visible && actionPill.width > 2 * root.borderOuterW && actionPill.height > 2 * root.borderOuterW
+            readonly property bool active: actionPill.shown && actionPill.width > 2 * root.borderOuterW && actionPill.height > 2 * root.borderOuterW
             x: actionPill.x - blurArea.x + root.borderOuterW
             y: actionPill.y - blurArea.y + root.borderOuterW
-            width: Math.max(0, actionPill.width - 2 * root.borderOuterW)
-            height: Math.max(0, actionPill.height - 2 * root.borderOuterW)
+            width: active ? Math.max(0, actionPill.width - 2 * root.borderOuterW) : 0
+            height: active ? Math.max(0, actionPill.height - 2 * root.borderOuterW) : 0
             radius: Math.max(0, root.pillRadius - root.borderOuterW)
             color: "white"
         }
+    }
+
+    ShaderEffectSource {
+        id: statusBarBlurMask
+        visible: false
+        live: true
+        hideSource: true
+        sourceItem: root._blurEnabled ? statusBarBlurMaskItems : null
     }
 
     // 2-pass blur matching standard LauncherStatusBar strength, cleanly masked inside pill outer borders.
@@ -239,9 +249,10 @@ Item {
         readonly property real targetWidth: asMenuCircle ? root.menuSize : Math.min(Math.ceil(contentNaturalWidth + 2 * root.pillPadX), Math.floor(availableWidth))
         readonly property real targetHeight: asMenuCircle ? root.menuSize : root.pillHeight
         readonly property real targetRadius: asMenuCircle ? root.menuRadius : root.pillRadius
+        readonly property bool shown: Launcher.atRoot || root.hasNavStatus || Launcher.toastActive || toastSlot.visible
         property real currentRadius: targetRadius
 
-        visible: Launcher.atRoot || root.hasNavStatus || Launcher.toastActive || toastSlot.visible
+        visible: shown
         x: targetX
         y: root.height - root.inset - root.bInset - height
         width: Math.max(root.menuSize, targetWidth)
@@ -293,13 +304,14 @@ Item {
             anchors.margins: root.innerPad
             clip: true
 
-            // Soft full-interior horizontal fade toast bloom kept cleanly behind the crisp dual borders.
-            Rectangle {
+            // Soft elliptical toast bloom inset & feathered to 0 near every border so dual borders remain crisp.
+            Item {
                 id: toastBloom
                 anchors.fill: parent
-                radius: Math.max(0, statusPill.currentRadius - root.innerPad)
+                anchors.margins: Config.ui.toastGlowInset
                 opacity: Launcher.toastActive ? 1 : 0
-                visible: opacity > 0.01
+                visible: opacity > 0.01 && width > 2 && height > 2
+                clip: true
 
                 Behavior on opacity {
                     enabled: root.morphMs > 0
@@ -309,28 +321,69 @@ Item {
                     }
                 }
 
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
+                Shape {
+                    id: toastBloomShape
+                    readonly property real glowW: Math.max(1, toastBloom.width * Config.ui.toastGlowFadeStop)
+                    readonly property real glowH: Math.max(1, toastBloom.height)
+                    x: 0
+                    y: 0
+                    width: glowH
+                    height: glowH
+                    visible: toastBloom.visible
+                    transform: Scale {
+                        origin.x: 0
+                        origin.y: 0
+                        xScale: toastBloomShape.glowW / toastBloomShape.glowH
+                        yScale: 1
+                    }
 
-                    GradientStop {
-                        position: 0.0
-                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.72)
-                    }
-                    GradientStop {
-                        position: 0.14
-                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha)
-                    }
-                    GradientStop {
-                        position: Math.min(0.45, Config.ui.toastGlowFadeStop * 0.55)
-                        color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.32)
-                    }
-                    GradientStop {
-                        position: Config.ui.toastGlowFadeStop
-                        color: Config.withAlpha(toast.stateColor, 0)
-                    }
-                    GradientStop {
-                        position: 1.0
-                        color: "transparent"
+                    ShapePath {
+                        strokeWidth: -1
+                        strokeColor: "transparent"
+                        fillGradient: RadialGradient {
+                            centerX: toastBloomShape.glowH * 0.5
+                            centerY: toastBloomShape.glowH * 0.5
+                            centerRadius: toastBloomShape.glowH * 0.5
+                            focalX: toastBloomShape.glowH * 0.24
+                            focalY: toastBloomShape.glowH * 0.5
+                            focalRadius: 0
+
+                            GradientStop {
+                                position: 0.0
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha)
+                            }
+                            GradientStop {
+                                position: 0.40
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.66)
+                            }
+                            GradientStop {
+                                position: 0.72
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.22)
+                            }
+                            GradientStop {
+                                position: 1.0
+                                color: "transparent"
+                            }
+                        }
+
+                        startX: 0
+                        startY: 0
+                        PathLine {
+                            x: toastBloomShape.glowH
+                            y: 0
+                        }
+                        PathLine {
+                            x: toastBloomShape.glowH
+                            y: toastBloomShape.glowH
+                        }
+                        PathLine {
+                            x: 0
+                            y: toastBloomShape.glowH
+                        }
+                        PathLine {
+                            x: 0
+                            y: 0
+                        }
                     }
                 }
             }
@@ -442,12 +495,13 @@ Item {
     // 3. Right Primary + Actions Pill
     Item {
         id: actionPill
+        readonly property bool shown: Launcher.actionPanel.primaryActionTitle !== "" || Launcher.actionPanel.hasMultipleActions
         readonly property real maxActionWidth: root.width * 0.65
         width: Math.min(Math.ceil(actionRow.implicitWidth + 8), Math.floor(maxActionWidth))
         height: root.pillHeight
         x: root.width - root.hInset - width
         y: root.height - root.inset - root.bInset - root.pillHeight
-        visible: Launcher.actionPanel.primaryActionTitle !== "" || Launcher.actionPanel.hasMultipleActions
+        visible: shown
 
         Rectangle {
             anchors.fill: parent
