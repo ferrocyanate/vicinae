@@ -91,6 +91,8 @@ struct SearchBarLayoutConfig {
   float textSize = 0.0F;
   float textSizeScale = 1.2F;
   int textWeight = 400;
+  float askAiTextSize = 0.0F;
+  int askAiSpacing = -1;
   SearchLeadingIconConfig leadingIcon;
 };
 
@@ -110,6 +112,8 @@ template <> struct Partial<SearchBarLayoutConfig> {
   std::optional<float> textSize;
   std::optional<float> textSizeScale;
   std::optional<int> textWeight;
+  std::optional<float> askAiTextSize;
+  std::optional<int> askAiSpacing;
   std::optional<Partial<SearchLeadingIconConfig>> leadingIcon;
 };
 
@@ -148,8 +152,17 @@ struct ListLayoutConfig {
   int accessoryPadY = 3;
   float accessoryFillAlpha = 0.20F;
 
+  int aliasHeight = 20;
+  int aliasMinWidth = 0;
+  int aliasHorizontalPadding = 6;
+  float aliasFontSize = 0.0F;
   float aliasFontDelta = -1.0F;
+  int aliasFontWeight = 500;
   int aliasRadius = 4;
+  int aliasBorderWidth = 1;
+  float aliasSurfaceAlpha = 0.08F;
+  float aliasBorderAlpha = 0.14F;
+  int aliasSpaceIconSize = -1;
   int quickAccessSize = 20;
   int quickAccessRadius = 5;
 
@@ -192,8 +205,17 @@ template <> struct Partial<ListLayoutConfig> {
   std::optional<int> accessoryPadX;
   std::optional<int> accessoryPadY;
   std::optional<float> accessoryFillAlpha;
+  std::optional<int> aliasHeight;
+  std::optional<int> aliasMinWidth;
+  std::optional<int> aliasHorizontalPadding;
+  std::optional<float> aliasFontSize;
   std::optional<float> aliasFontDelta;
+  std::optional<int> aliasFontWeight;
   std::optional<int> aliasRadius;
+  std::optional<int> aliasBorderWidth;
+  std::optional<float> aliasSurfaceAlpha;
+  std::optional<float> aliasBorderAlpha;
+  std::optional<int> aliasSpaceIconSize;
   std::optional<int> quickAccessSize;
   std::optional<int> quickAccessRadius;
   std::optional<int> sectionHeaderHeight;
@@ -277,6 +299,14 @@ struct KeycapsConfig {
   float surfaceAlpha = -1.0F;
   float borderAlpha = -1.0F;
   int borderWidth = 1;
+
+  int tabHeight = -1;
+  int tabMinWidth = -1;
+  int tabHorizontalPadding = -1;
+  int tabRadius = -1;
+  float tabFontSize = -1.0F;
+  int tabFontWeight = -1;
+  int tabBorderWidth = -1;
 };
 
 template <> struct Partial<KeycapsConfig> {
@@ -295,6 +325,13 @@ template <> struct Partial<KeycapsConfig> {
   std::optional<float> surfaceAlpha;
   std::optional<float> borderAlpha;
   std::optional<int> borderWidth;
+  std::optional<int> tabHeight;
+  std::optional<int> tabMinWidth;
+  std::optional<int> tabHorizontalPadding;
+  std::optional<int> tabRadius;
+  std::optional<float> tabFontSize;
+  std::optional<int> tabFontWeight;
+  std::optional<int> tabBorderWidth;
 };
 
 struct StatusBarLayoutConfig {
@@ -307,8 +344,11 @@ struct StatusBarLayoutConfig {
   int pillPaddingX = 12;
   int pillButtonHeight = 26;
   int pillButtonRadius = -1;
+  int pillButtonInnerRadius = 6;
+  int pillButtonInset = -1;
   int pillButtonPaddingX = 8;
   int pillButtonSpacing = 6;
+  int pillButtonDividerSpacing = 4;
   int barHeight = 48;
   int menuButtonSize = 34;
   int menuIconSize = 18;
@@ -340,8 +380,11 @@ template <> struct Partial<StatusBarLayoutConfig> {
   std::optional<int> pillPaddingX;
   std::optional<int> pillButtonHeight;
   std::optional<int> pillButtonRadius;
+  std::optional<int> pillButtonInnerRadius;
+  std::optional<int> pillButtonInset;
   std::optional<int> pillButtonPaddingX;
   std::optional<int> pillButtonSpacing;
+  std::optional<int> pillButtonDividerSpacing;
   std::optional<int> barHeight;
   std::optional<int> menuButtonSize;
   std::optional<int> menuIconSize;

@@ -497,7 +497,16 @@ Item {
         id: actionPill
         readonly property bool shown: Launcher.actionPanel.primaryActionTitle !== "" || Launcher.actionPanel.hasMultipleActions
         readonly property real maxActionWidth: root.width * 0.65
-        width: Math.min(Math.ceil(actionRow.implicitWidth + 8), Math.floor(maxActionWidth))
+        readonly property int minBtnInset: root.innerPad + 1
+        readonly property int btnH: Config.ui.statusBarPillButtonHeight > 0
+            ? Math.min(Math.max(16, root.pillHeight - 2 * root.innerPad), Config.ui.statusBarPillButtonHeight)
+            : Math.max(16, root.pillHeight - 2 * (Config.ui.statusBarPillButtonInset >= 0 ? Math.max(root.innerPad, Config.ui.statusBarPillButtonInset) : minBtnInset))
+        readonly property int btnGapY: Math.max(root.innerPad, Math.floor((root.pillHeight - btnH) / 2))
+        readonly property int btnGapX: Config.ui.statusBarPillButtonInset >= 0
+            ? Math.max(root.innerPad, Config.ui.statusBarPillButtonInset)
+            : btnGapY
+
+        width: Math.min(Math.ceil(actionRow.implicitWidth + 2 * btnGapX), Math.floor(maxActionWidth))
         height: root.pillHeight
         x: root.width - root.hInset - width
         y: root.height - root.inset - root.bInset - root.pillHeight
@@ -514,33 +523,40 @@ Item {
             id: actionRow
             z: 3
             anchors.fill: parent
-            anchors.margins: 4
-            spacing: 0
+            anchors.leftMargin: actionPill.btnGapX
+            anchors.rightMargin: actionPill.btnGapX
+            anchors.topMargin: actionPill.btnGapY
+            anchors.bottomMargin: actionPill.btnGapY
+            spacing: Config.ui.statusBarPillButtonDividerSpacing
 
             ActionButton {
                 id: primaryButton
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
                 visible: Launcher.actionPanel.primaryActionTitle !== ""
                 label: Launcher.actionPanel.primaryActionTitle
                 tokens: Launcher.actionPanel.primaryActionShortcutTokens
                 primary: true
+                hasRightSibling: actionsButton.visible
                 onClicked: Launcher.actionPanel.executePrimaryAction()
             }
 
             Rectangle {
                 visible: primaryButton.visible && actionsButton.visible
                 Layout.preferredWidth: 1
-                Layout.preferredHeight: 12
+                Layout.preferredHeight: Math.min(12, Math.max(8, actionPill.btnH - 10))
                 Layout.alignment: Qt.AlignVCenter
                 color: Config.withAlpha(Theme.foreground, 0.14)
             }
 
             ActionButton {
                 id: actionsButton
+                Layout.alignment: Qt.AlignVCenter
                 visible: Launcher.actionPanel.hasMultipleActions
                 label: qsTr("Actions")
                 tokens: Keybinds.toggleActionPanelTokens
                 active: Launcher.actionPanel.open
+                hasLeftSibling: primaryButton.visible
                 onClicked: Launcher.actionPanel.toggle(true)
             }
         }
@@ -564,9 +580,16 @@ Item {
         required property var tokens
         property bool primary: false
         property bool active: false
+        property bool hasLeftSibling: false
+        property bool hasRightSibling: false
 
-        readonly property int btnH: Math.min(root.pillHeight - 4, Config.ui.statusBarPillButtonHeight)
-        readonly property int btnR: Config.ui.statusBarPillButtonRadius >= 0 ? Config.ui.statusBarPillButtonRadius : Math.round(btnH / 2)
+        readonly property int btnH: actionPill.btnH
+        readonly property int outerCornerR: Config.ui.statusBarPillButtonRadius >= 0
+            ? Config.ui.statusBarPillButtonRadius
+            : Math.max(0, root.pillRadius - Math.min(actionPill.btnGapX, actionPill.btnGapY))
+        readonly property int innerCornerR: Config.ui.statusBarPillButtonInnerRadius >= 0
+            ? Config.ui.statusBarPillButtonInnerRadius
+            : outerCornerR
 
         implicitWidth: labelRow.implicitWidth + 2 * Config.ui.statusBarPillButtonPaddingX
         implicitHeight: btnH
@@ -577,7 +600,10 @@ Item {
         Accessible.name: label
 
         background: Rectangle {
-            radius: button.btnR
+            topLeftRadius: button.hasLeftSibling ? button.innerCornerR : button.outerCornerR
+            bottomLeftRadius: button.hasLeftSibling ? button.innerCornerR : button.outerCornerR
+            topRightRadius: button.hasRightSibling ? button.innerCornerR : button.outerCornerR
+            bottomRightRadius: button.hasRightSibling ? button.innerCornerR : button.outerCornerR
             color: Config.withAlpha(Theme.foreground, button.down || button.active ? 0.13 : button.hovered ? 0.08 : 0)
         }
 

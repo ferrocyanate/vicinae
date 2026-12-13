@@ -60,6 +60,8 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal searchBarTextSize READ searchBarTextSize NOTIFY changed)
   Q_PROPERTY(qreal searchBarTextSizeScale READ searchBarTextSizeScale NOTIFY changed)
   Q_PROPERTY(int searchBarTextWeight READ searchBarTextWeight NOTIFY changed)
+  Q_PROPERTY(qreal searchBarAskAiTextSize READ searchBarAskAiTextSize NOTIFY changed)
+  Q_PROPERTY(int searchBarAskAiSpacing READ searchBarAskAiSpacing NOTIFY changed)
 
   Q_PROPERTY(bool searchLeadingIconEnabled READ searchLeadingIconEnabled NOTIFY changed)
   Q_PROPERTY(bool searchLeadingIconOnSubpages READ searchLeadingIconOnSubpages NOTIFY changed)
@@ -109,8 +111,17 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(int accessoryPadY READ accessoryPadY NOTIFY changed)
   Q_PROPERTY(qreal accessoryFillAlpha READ accessoryFillAlpha NOTIFY changed)
 
+  Q_PROPERTY(int aliasHeight READ aliasHeight NOTIFY changed)
+  Q_PROPERTY(int aliasMinWidth READ aliasMinWidth NOTIFY changed)
+  Q_PROPERTY(int aliasHorizontalPadding READ aliasHorizontalPadding NOTIFY changed)
+  Q_PROPERTY(qreal aliasFontSize READ aliasFontSize NOTIFY changed)
   Q_PROPERTY(qreal aliasFontDelta READ aliasFontDelta NOTIFY changed)
+  Q_PROPERTY(int aliasFontWeight READ aliasFontWeight NOTIFY changed)
   Q_PROPERTY(int aliasRadius READ aliasRadius NOTIFY changed)
+  Q_PROPERTY(int aliasBorderWidth READ aliasBorderWidth NOTIFY changed)
+  Q_PROPERTY(qreal aliasSurfaceAlpha READ aliasSurfaceAlpha NOTIFY changed)
+  Q_PROPERTY(qreal aliasBorderAlpha READ aliasBorderAlpha NOTIFY changed)
+  Q_PROPERTY(int aliasSpaceIconSize READ aliasSpaceIconSize NOTIFY changed)
   Q_PROPERTY(int quickAccessSize READ quickAccessSize NOTIFY changed)
   Q_PROPERTY(int quickAccessRadius READ quickAccessRadius NOTIFY changed)
 
@@ -186,6 +197,13 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal keycapSurfaceAlpha READ keycapSurfaceAlpha NOTIFY changed)
   Q_PROPERTY(qreal keycapBorderAlpha READ keycapBorderAlpha NOTIFY changed)
   Q_PROPERTY(int keycapBorderWidth READ keycapBorderWidth NOTIFY changed)
+  Q_PROPERTY(int tabKeycapHeight READ tabKeycapHeight NOTIFY changed)
+  Q_PROPERTY(int tabKeycapMinWidth READ tabKeycapMinWidth NOTIFY changed)
+  Q_PROPERTY(int tabKeycapHorizontalPadding READ tabKeycapHorizontalPadding NOTIFY changed)
+  Q_PROPERTY(int tabKeycapRadius READ tabKeycapRadius NOTIFY changed)
+  Q_PROPERTY(qreal tabKeycapFontSize READ tabKeycapFontSize NOTIFY changed)
+  Q_PROPERTY(int tabKeycapFontWeight READ tabKeycapFontWeight NOTIFY changed)
+  Q_PROPERTY(int tabKeycapBorderWidth READ tabKeycapBorderWidth NOTIFY changed)
 
   // StatusBar pills
   Q_PROPERTY(int statusBarPillHeight READ statusBarPillHeight NOTIFY changed)
@@ -197,8 +215,11 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(int statusBarPillPaddingX READ statusBarPillPaddingX NOTIFY changed)
   Q_PROPERTY(int statusBarPillButtonHeight READ statusBarPillButtonHeight NOTIFY changed)
   Q_PROPERTY(int statusBarPillButtonRadius READ statusBarPillButtonRadius NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonInnerRadius READ statusBarPillButtonInnerRadius NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonInset READ statusBarPillButtonInset NOTIFY changed)
   Q_PROPERTY(int statusBarPillButtonPaddingX READ statusBarPillButtonPaddingX NOTIFY changed)
   Q_PROPERTY(int statusBarPillButtonSpacing READ statusBarPillButtonSpacing NOTIFY changed)
+  Q_PROPERTY(int statusBarPillButtonDividerSpacing READ statusBarPillButtonDividerSpacing NOTIFY changed)
   Q_PROPERTY(int statusBarHeight READ statusBarHeight NOTIFY changed)
   Q_PROPERTY(int statusBarMenuButtonSize READ statusBarMenuButtonSize NOTIFY changed)
   Q_PROPERTY(int statusBarMenuIconSize READ statusBarMenuIconSize NOTIFY changed)
@@ -319,6 +340,8 @@ public:
   qreal searchBarTextSize() const;
   qreal searchBarTextSizeScale() const;
   int searchBarTextWeight() const;
+  qreal searchBarAskAiTextSize() const;
+  int searchBarAskAiSpacing() const;
 
   bool searchLeadingIconEnabled() const;
   bool searchLeadingIconOnSubpages() const;
@@ -367,8 +390,17 @@ public:
   int accessoryPadY() const;
   qreal accessoryFillAlpha() const;
 
+  int aliasHeight() const;
+  int aliasMinWidth() const;
+  int aliasHorizontalPadding() const;
+  qreal aliasFontSize() const;
   qreal aliasFontDelta() const;
+  int aliasFontWeight() const;
   int aliasRadius() const;
+  int aliasBorderWidth() const;
+  qreal aliasSurfaceAlpha() const;
+  qreal aliasBorderAlpha() const;
+  int aliasSpaceIconSize() const;
   int quickAccessSize() const;
   int quickAccessRadius() const;
 
@@ -441,6 +473,13 @@ public:
   qreal keycapSurfaceAlpha() const;
   qreal keycapBorderAlpha() const;
   int keycapBorderWidth() const;
+  int tabKeycapHeight() const;
+  int tabKeycapMinWidth() const;
+  int tabKeycapHorizontalPadding() const;
+  int tabKeycapRadius() const;
+  qreal tabKeycapFontSize() const;
+  int tabKeycapFontWeight() const;
+  int tabKeycapBorderWidth() const;
 
   int statusBarPillHeight() const;
   int statusBarPillRadius() const;
@@ -451,8 +490,11 @@ public:
   int statusBarPillPaddingX() const;
   int statusBarPillButtonHeight() const;
   int statusBarPillButtonRadius() const;
+  int statusBarPillButtonInnerRadius() const;
+  int statusBarPillButtonInset() const;
   int statusBarPillButtonPaddingX() const;
   int statusBarPillButtonSpacing() const;
+  int statusBarPillButtonDividerSpacing() const;
   int statusBarHeight() const;
   int statusBarMenuButtonSize() const;
   int statusBarMenuIconSize() const;

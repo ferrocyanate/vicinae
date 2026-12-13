@@ -16,6 +16,9 @@ Item {
     property int keycapSpacing: Config.ui.keycapSpacing
     property int keycapIconSize: Config.ui.keycapIconSize
     property int keycapBorderWidth: Config.ui.keycapBorderWidth
+    property real keycapFontSize: Config.ui.keycapFontSize
+    property real keycapFontDelta: Config.ui.keycapFontDelta
+    property int keycapFontWeight: Config.ui.keycapFontWeight
 
     property color surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, Config.ui.keycapSurfaceAlpha >= 0 ? Config.ui.keycapSurfaceAlpha : 0.08)
     property color borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, Config.ui.keycapBorderAlpha >= 0 ? Config.ui.keycapBorderAlpha : 0.14)
@@ -73,8 +76,8 @@ Item {
                         text: tokenItem.tokenText
                         color: root.contentColor
                         font.family: Theme.fontFamily
-                        font.pointSize: Config.ui.keycapFontSize > 0 ? Config.ui.keycapFontSize : Theme.smallerFontSize + Config.ui.keycapFontDelta
-                        font.weight: Config.ui.keycapFontWeight
+                        font.pointSize: root.keycapFontSize > 0 ? root.keycapFontSize : Theme.smallerFontSize + root.keycapFontDelta
+                        font.weight: root.keycapFontWeight
                         anchors.centerIn: parent
                     }
                 }

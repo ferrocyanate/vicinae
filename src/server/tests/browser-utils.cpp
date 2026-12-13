@@ -331,14 +331,37 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
     "border": { "inner_width": 2, "pill_outer_alpha": 0.4 },
     "search_bar": {
       "margin_left": 20,
+      "ask_ai_text_size": 10.5,
+      "ask_ai_spacing": 6,
       "leading_icon": { "enabled": true, "name": "raycast", "size": 18, "offset_x": 2 }
     },
-    "list": { "item_spacing": 6, "icon_size": 24, "accessory_icon_size": 16 },
+    "list": {
+      "item_spacing": 6,
+      "icon_size": 24,
+      "accessory_icon_size": 16,
+      "alias_height": 22,
+      "alias_horizontal_padding": 8,
+      "alias_space_icon_size": 15
+    },
     "selection": { "color": "#3b82f6", "opacity": 0.2, "subtitle_color": "#e2e8f0" },
     "hover": { "opacity": 0.08, "subtitle_color": "#cbd5e1" },
     "typography": { "title_size": 12.5, "subtitle_size": 10.0 },
-    "keycaps": { "height": 22, "icon_size": 16, "status_bar_icon_size": 15 },
-    "status_bar": { "pill_height": 38, "morph_duration_ms": 200, "toast_glow_fade_stop": 0.65 },
+    "keycaps": {
+      "height": 22,
+      "icon_size": 16,
+      "status_bar_icon_size": 15,
+      "tab_height": 24,
+      "tab_min_width": 30,
+      "tab_radius": 7
+    },
+    "status_bar": {
+      "pill_height": 38,
+      "pill_button_inner_radius": 5,
+      "pill_button_inset": 4,
+      "pill_button_divider_spacing": 3,
+      "morph_duration_ms": 200,
+      "toast_glow_fade_stop": 0.65
+    },
     "popups": { "action_panel_radius": 16, "blur_enabled": true, "frosted_opacity": 0.7 }
   })json";
 
@@ -359,6 +382,8 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.border.outerWidth == 1);
   CHECK(merged.searchBar.marginLeft == 20);
   CHECK(merged.searchBar.marginRight == 16);
+  CHECK(merged.searchBar.askAiTextSize == 10.5F);
+  CHECK(merged.searchBar.askAiSpacing == 6);
   CHECK(merged.searchBar.leadingIcon.enabled);
   CHECK(merged.searchBar.leadingIcon.name == "raycast");
   CHECK(merged.searchBar.leadingIcon.size == 18);
@@ -367,13 +392,22 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.list.itemHeight == 38);
   CHECK(merged.list.iconSize == 24);
   CHECK(merged.list.accessoryIconSize == 16);
+  CHECK(merged.list.aliasHeight == 22);
+  CHECK(merged.list.aliasHorizontalPadding == 8);
+  CHECK(merged.list.aliasSpaceIconSize == 15);
   CHECK(merged.selection.color == "#3b82f6");
   CHECK(merged.selection.subtitleColor == "#e2e8f0");
   CHECK(merged.hover.subtitleColor == "#cbd5e1");
   CHECK(merged.typography.titleSize == 12.5F);
   CHECK(merged.keycaps.iconSize == 16);
   CHECK(merged.keycaps.statusBarIconSize == 15);
+  CHECK(merged.keycaps.tabHeight == 24);
+  CHECK(merged.keycaps.tabMinWidth == 30);
+  CHECK(merged.keycaps.tabRadius == 7);
   CHECK(merged.statusBar.pillHeight == 38);
+  CHECK(merged.statusBar.pillButtonInnerRadius == 5);
+  CHECK(merged.statusBar.pillButtonInset == 4);
+  CHECK(merged.statusBar.pillButtonDividerSpacing == 3);
   CHECK(merged.statusBar.morphDurationMs == 200);
   CHECK(merged.popups.actionPanelRadius == 16);
 }

@@ -101,6 +101,12 @@ qreal UiLayoutBridge::searchBarTextSizeScale() const {
   return uiCfg().searchBar.textSizeScale > 0.0F ? uiCfg().searchBar.textSizeScale : 1.2;
 }
 int UiLayoutBridge::searchBarTextWeight() const { return clampWeight(uiCfg().searchBar.textWeight); }
+qreal UiLayoutBridge::searchBarAskAiTextSize() const {
+  return std::max(0.0F, uiCfg().searchBar.askAiTextSize);
+}
+int UiLayoutBridge::searchBarAskAiSpacing() const {
+  return uiCfg().searchBar.askAiSpacing >= 0 ? uiCfg().searchBar.askAiSpacing : searchBarAccessorySpacing();
+}
 
 bool UiLayoutBridge::searchLeadingIconEnabled() const { return uiCfg().searchBar.leadingIcon.enabled; }
 bool UiLayoutBridge::searchLeadingIconOnSubpages() const {
@@ -191,8 +197,26 @@ qreal UiLayoutBridge::accessoryFillAlpha() const {
   return std::clamp<qreal>(uiCfg().list.accessoryFillAlpha, 0.0, 1.0);
 }
 
+int UiLayoutBridge::aliasHeight() const { return positiveOr(uiCfg().list.aliasHeight, 20); }
+int UiLayoutBridge::aliasMinWidth() const { return std::max(0, uiCfg().list.aliasMinWidth); }
+int UiLayoutBridge::aliasHorizontalPadding() const {
+  return std::max(0, uiCfg().list.aliasHorizontalPadding);
+}
+qreal UiLayoutBridge::aliasFontSize() const { return std::max(0.0F, uiCfg().list.aliasFontSize); }
 qreal UiLayoutBridge::aliasFontDelta() const { return uiCfg().list.aliasFontDelta; }
+int UiLayoutBridge::aliasFontWeight() const { return clampWeight(uiCfg().list.aliasFontWeight); }
 int UiLayoutBridge::aliasRadius() const { return std::max(0, uiCfg().list.aliasRadius); }
+int UiLayoutBridge::aliasBorderWidth() const { return std::max(0, uiCfg().list.aliasBorderWidth); }
+qreal UiLayoutBridge::aliasSurfaceAlpha() const {
+  return std::clamp<qreal>(uiCfg().list.aliasSurfaceAlpha, 0.0, 1.0);
+}
+qreal UiLayoutBridge::aliasBorderAlpha() const {
+  return std::clamp<qreal>(uiCfg().list.aliasBorderAlpha, 0.0, 1.0);
+}
+int UiLayoutBridge::aliasSpaceIconSize() const {
+  if (uiCfg().list.aliasSpaceIconSize > 0) return uiCfg().list.aliasSpaceIconSize;
+  return std::clamp(aliasHeight() - 6, 10, aliasHeight());
+}
 int UiLayoutBridge::quickAccessSize() const { return positiveOr(uiCfg().list.quickAccessSize, 20); }
 int UiLayoutBridge::quickAccessRadius() const { return std::max(0, uiCfg().list.quickAccessRadius); }
 
@@ -285,6 +309,29 @@ int UiLayoutBridge::statusBarKeycapIconSize() const {
 qreal UiLayoutBridge::keycapSurfaceAlpha() const { return uiCfg().keycaps.surfaceAlpha; }
 qreal UiLayoutBridge::keycapBorderAlpha() const { return uiCfg().keycaps.borderAlpha; }
 int UiLayoutBridge::keycapBorderWidth() const { return std::max(0, uiCfg().keycaps.borderWidth); }
+int UiLayoutBridge::tabKeycapHeight() const {
+  return uiCfg().keycaps.tabHeight > 0 ? uiCfg().keycaps.tabHeight : keycapHeight();
+}
+int UiLayoutBridge::tabKeycapMinWidth() const {
+  return uiCfg().keycaps.tabMinWidth >= 0 ? uiCfg().keycaps.tabMinWidth : keycapMinWidth();
+}
+int UiLayoutBridge::tabKeycapHorizontalPadding() const {
+  return uiCfg().keycaps.tabHorizontalPadding >= 0 ? uiCfg().keycaps.tabHorizontalPadding
+                                                   : keycapHorizontalPadding();
+}
+int UiLayoutBridge::tabKeycapRadius() const {
+  return uiCfg().keycaps.tabRadius >= 0 ? uiCfg().keycaps.tabRadius : keycapRadius();
+}
+qreal UiLayoutBridge::tabKeycapFontSize() const {
+  return uiCfg().keycaps.tabFontSize >= 0.0F ? uiCfg().keycaps.tabFontSize : keycapFontSize();
+}
+int UiLayoutBridge::tabKeycapFontWeight() const {
+  return uiCfg().keycaps.tabFontWeight > 0 ? clampWeight(uiCfg().keycaps.tabFontWeight)
+                                           : keycapFontWeight();
+}
+int UiLayoutBridge::tabKeycapBorderWidth() const {
+  return uiCfg().keycaps.tabBorderWidth >= 0 ? uiCfg().keycaps.tabBorderWidth : keycapBorderWidth();
+}
 
 int UiLayoutBridge::statusBarPillHeight() const { return positiveOr(uiCfg().statusBar.pillHeight, 34); }
 int UiLayoutBridge::statusBarPillRadius() const { return uiCfg().statusBar.pillRadius; }
@@ -297,15 +344,20 @@ int UiLayoutBridge::statusBarContentBottomInset() const {
 }
 int UiLayoutBridge::statusBarPillGap() const { return std::max(0, uiCfg().statusBar.pillGap); }
 int UiLayoutBridge::statusBarPillPaddingX() const { return std::max(0, uiCfg().statusBar.pillPaddingX); }
-int UiLayoutBridge::statusBarPillButtonHeight() const {
-  return positiveOr(uiCfg().statusBar.pillButtonHeight, 26);
-}
+int UiLayoutBridge::statusBarPillButtonHeight() const { return uiCfg().statusBar.pillButtonHeight; }
 int UiLayoutBridge::statusBarPillButtonRadius() const { return uiCfg().statusBar.pillButtonRadius; }
+int UiLayoutBridge::statusBarPillButtonInnerRadius() const {
+  return uiCfg().statusBar.pillButtonInnerRadius;
+}
+int UiLayoutBridge::statusBarPillButtonInset() const { return uiCfg().statusBar.pillButtonInset; }
 int UiLayoutBridge::statusBarPillButtonPaddingX() const {
   return std::max(0, uiCfg().statusBar.pillButtonPaddingX);
 }
 int UiLayoutBridge::statusBarPillButtonSpacing() const {
   return std::max(0, uiCfg().statusBar.pillButtonSpacing);
+}
+int UiLayoutBridge::statusBarPillButtonDividerSpacing() const {
+  return std::max(0, uiCfg().statusBar.pillButtonDividerSpacing);
 }
 int UiLayoutBridge::statusBarHeight() const {
   return std::max(statusBarPillHeight() + statusBarBottomInset(), positiveOr(uiCfg().statusBar.barHeight, 48));

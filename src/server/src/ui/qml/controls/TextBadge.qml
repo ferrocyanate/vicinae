@@ -8,12 +8,22 @@ Item {
     required property string text
     property color contentColor: Theme.textMuted
     property bool renderSpaceIcon: false
+    property int badgeHeight: Config.ui.aliasHeight
+    property int badgeMinWidth: Config.ui.aliasMinWidth
+    property int badgeHorizontalPadding: Config.ui.aliasHorizontalPadding
+    property int badgeRadius: Config.ui.aliasRadius
+    property real badgeFontSize: Config.ui.aliasFontSize > 0 ? Config.ui.aliasFontSize : Theme.smallerFontSize + Config.ui.aliasFontDelta
+    property int badgeFontWeight: Config.ui.aliasFontWeight
+    property int badgeBorderWidth: Config.ui.aliasBorderWidth
+    property real badgeSurfaceAlpha: Config.ui.aliasSurfaceAlpha
+    property real badgeBorderAlpha: Config.ui.aliasBorderAlpha
+    property int badgeSpaceIconSize: Config.ui.aliasSpaceIconSize
 
-    readonly property color _surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, 0.08)
-    readonly property color _borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, 0.14)
+    readonly property color _surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, root.badgeSurfaceAlpha)
+    readonly property color _borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, root.badgeBorderAlpha)
     readonly property bool _hasSpaceTokens: root.renderSpaceIcon && root.text.indexOf(" ") !== -1
     readonly property var _spaceSegments: _hasSpaceTokens ? (root.text.match(/ |[^ ]+/g) || []) : []
-    readonly property int _spaceIconSize: Math.max(11, Math.min(16, badgeBody.implicitHeight - 6))
+    readonly property int _spaceIconSize: root.badgeSpaceIconSize
 
     implicitWidth: badgeBody.implicitWidth
     implicitHeight: badgeBody.implicitHeight
@@ -22,15 +32,15 @@ Item {
 
     Item {
         id: badgeBody
-        implicitHeight: 20
-        implicitWidth: (root._hasSpaceTokens ? badgeTokenRow.implicitWidth : badgeLabel.implicitWidth) + 12
+        implicitHeight: root.badgeHeight
+        implicitWidth: Math.max(root.badgeMinWidth, (root._hasSpaceTokens ? badgeTokenRow.implicitWidth : badgeLabel.implicitWidth) + 2 * root.badgeHorizontalPadding)
         anchors.fill: parent
 
         Rectangle {
             anchors.fill: parent
-            radius: Config.ui.aliasRadius
+            radius: root.badgeRadius
             color: root._surfaceColor
-            border.width: 1
+            border.width: root.badgeBorderWidth
             border.color: root._borderColor
         }
 
@@ -38,12 +48,12 @@ Item {
             id: badgeLabel
             visible: !root._hasSpaceTokens
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 12)
+            width: Math.min(implicitWidth, Math.max(0, parent.width - 2 * root.badgeHorizontalPadding))
             text: root.text
             color: root.contentColor
             font.family: Theme.fontFamily
-            font.pointSize: Theme.smallerFontSize + Config.ui.aliasFontDelta
-            font.weight: Font.Medium
+            font.pointSize: root.badgeFontSize
+            font.weight: root.badgeFontWeight
             maximumLineCount: 1
             elide: Text.ElideRight
         }
@@ -82,8 +92,8 @@ Item {
                         text: segItem.modelData
                         color: root.contentColor
                         font.family: Theme.fontFamily
-                        font.pointSize: Theme.smallerFontSize + Config.ui.aliasFontDelta
-                        font.weight: Font.Medium
+                        font.pointSize: root.badgeFontSize
+                        font.weight: root.badgeFontWeight
                         maximumLineCount: 1
                     }
                 }

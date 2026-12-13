@@ -402,20 +402,27 @@ Item {
             id: tabHint
             visible: Launcher.canAskAI
 
-            spacing: Config.ui.searchBarAccessorySpacing
+            spacing: Config.ui.searchBarAskAiSpacing
             Layout.alignment: Qt.AlignVCenter
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Ask AI")
                 font.family: Theme.fontFamily
-                font.pointSize: Theme.smallerFontSize
+                font.pointSize: Config.ui.searchBarAskAiTextSize > 0 ? Config.ui.searchBarAskAiTextSize : Theme.smallerFontSize
                 color: Theme.textMuted
             }
 
             ShortcutBadge {
                 anchors.verticalCenter: parent.verticalCenter
                 tokens: Launcher.askAITokens
+                keycapSize: Config.ui.tabKeycapHeight
+                keycapMinWidth: Config.ui.tabKeycapMinWidth
+                keycapPadding: Config.ui.tabKeycapHorizontalPadding
+                keycapRadius: Config.ui.tabKeycapRadius
+                keycapFontSize: Config.ui.tabKeycapFontSize
+                keycapFontWeight: Config.ui.tabKeycapFontWeight
+                keycapBorderWidth: Config.ui.tabKeycapBorderWidth
             }
         }
 
