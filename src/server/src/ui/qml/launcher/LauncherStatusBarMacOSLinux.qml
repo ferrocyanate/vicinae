@@ -226,7 +226,7 @@ Item {
         readonly property real targetWidth: asMenuCircle ? root.menuSize : Math.min(Math.ceil(contentNaturalWidth + 2 * root.pillPadX), Math.floor(availableWidth))
         readonly property real targetHeight: asMenuCircle ? root.menuSize : root.pillHeight
         readonly property real targetRadius: asMenuCircle ? root.menuRadius : root.pillRadius
-        readonly property real currentRadius: targetRadius
+        property real currentRadius: targetRadius
 
         visible: Launcher.atRoot || root.hasNavStatus || Launcher.toastActive || toastSlot.visible
         x: targetX
