@@ -62,6 +62,8 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(int searchBarTextWeight READ searchBarTextWeight NOTIFY changed)
   Q_PROPERTY(qreal searchBarAskAiTextSize READ searchBarAskAiTextSize NOTIFY changed)
   Q_PROPERTY(int searchBarAskAiSpacing READ searchBarAskAiSpacing NOTIFY changed)
+  Q_PROPERTY(int searchBarAskAiOffsetX READ searchBarAskAiOffsetX NOTIFY changed)
+  Q_PROPERTY(int searchBarAskAiOffsetY READ searchBarAskAiOffsetY NOTIFY changed)
 
   Q_PROPERTY(bool searchLeadingIconEnabled READ searchLeadingIconEnabled NOTIFY changed)
   Q_PROPERTY(bool searchLeadingIconOnSubpages READ searchLeadingIconOnSubpages NOTIFY changed)
@@ -122,6 +124,10 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal aliasSurfaceAlpha READ aliasSurfaceAlpha NOTIFY changed)
   Q_PROPERTY(qreal aliasBorderAlpha READ aliasBorderAlpha NOTIFY changed)
   Q_PROPERTY(int aliasSpaceIconSize READ aliasSpaceIconSize NOTIFY changed)
+  Q_PROPERTY(int aliasOffsetX READ aliasOffsetX NOTIFY changed)
+  Q_PROPERTY(int aliasOffsetY READ aliasOffsetY NOTIFY changed)
+  Q_PROPERTY(int aliasContentOffsetX READ aliasContentOffsetX NOTIFY changed)
+  Q_PROPERTY(int aliasContentOffsetY READ aliasContentOffsetY NOTIFY changed)
   Q_PROPERTY(int quickAccessSize READ quickAccessSize NOTIFY changed)
   Q_PROPERTY(int quickAccessRadius READ quickAccessRadius NOTIFY changed)
 
@@ -197,6 +203,10 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal keycapSurfaceAlpha READ keycapSurfaceAlpha NOTIFY changed)
   Q_PROPERTY(qreal keycapBorderAlpha READ keycapBorderAlpha NOTIFY changed)
   Q_PROPERTY(int keycapBorderWidth READ keycapBorderWidth NOTIFY changed)
+  Q_PROPERTY(int keycapOffsetX READ keycapOffsetX NOTIFY changed)
+  Q_PROPERTY(int keycapOffsetY READ keycapOffsetY NOTIFY changed)
+  Q_PROPERTY(int keycapContentOffsetX READ keycapContentOffsetX NOTIFY changed)
+  Q_PROPERTY(int keycapContentOffsetY READ keycapContentOffsetY NOTIFY changed)
   Q_PROPERTY(int tabKeycapHeight READ tabKeycapHeight NOTIFY changed)
   Q_PROPERTY(int tabKeycapMinWidth READ tabKeycapMinWidth NOTIFY changed)
   Q_PROPERTY(int tabKeycapHorizontalPadding READ tabKeycapHorizontalPadding NOTIFY changed)
@@ -204,6 +214,10 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal tabKeycapFontSize READ tabKeycapFontSize NOTIFY changed)
   Q_PROPERTY(int tabKeycapFontWeight READ tabKeycapFontWeight NOTIFY changed)
   Q_PROPERTY(int tabKeycapBorderWidth READ tabKeycapBorderWidth NOTIFY changed)
+  Q_PROPERTY(int tabKeycapOffsetX READ tabKeycapOffsetX NOTIFY changed)
+  Q_PROPERTY(int tabKeycapOffsetY READ tabKeycapOffsetY NOTIFY changed)
+  Q_PROPERTY(int statusBarKeycapOffsetX READ statusBarKeycapOffsetX NOTIFY changed)
+  Q_PROPERTY(int statusBarKeycapOffsetY READ statusBarKeycapOffsetY NOTIFY changed)
 
   // StatusBar pills
   Q_PROPERTY(int statusBarPillHeight READ statusBarPillHeight NOTIFY changed)
@@ -287,6 +301,51 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(bool hasScrollbarColor READ hasScrollbarColor NOTIFY changed)
   Q_PROPERTY(QColor scrollbarColor READ scrollbarColor NOTIFY changed)
 
+  // Animations (Raycast v2 compact morph, Arc bang pop, Zen open/page motion)
+  Q_PROPERTY(bool animationsEnabled READ animationsEnabled NOTIFY changed)
+  Q_PROPERTY(qreal animSpeedScale READ animSpeedScale NOTIFY changed)
+
+  Q_PROPERTY(bool compactMorphEnabled READ compactMorphEnabled NOTIFY changed)
+  Q_PROPERTY(int compactMorphDurationMs READ compactMorphDurationMs NOTIFY changed)
+  Q_PROPERTY(QString compactMorphEasing READ compactMorphEasing NOTIFY changed)
+  Q_PROPERTY(qreal compactMorphOvershoot READ compactMorphOvershoot NOTIFY changed)
+  Q_PROPERTY(bool compactMorphBlurSyncLive READ compactMorphBlurSyncLive NOTIFY changed)
+
+  Q_PROPERTY(bool openPopEnabled READ openPopEnabled NOTIFY changed)
+  Q_PROPERTY(int openPopDurationMs READ openPopDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal openPopStartScale READ openPopStartScale NOTIFY changed)
+  Q_PROPERTY(qreal openPopOvershoot READ openPopOvershoot NOTIFY changed)
+  Q_PROPERTY(int openPopOffsetY READ openPopOffsetY NOTIFY changed)
+
+  Q_PROPERTY(bool bangPopEnabled READ bangPopEnabled NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnAlias READ bangPopTriggerOnAlias NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnCompleter READ bangPopTriggerOnCompleter NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnAiTab READ bangPopTriggerOnAiTab NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnActivate READ bangPopTriggerOnActivate NOTIFY changed)
+  Q_PROPERTY(qreal bangPopMinScale READ bangPopMinScale NOTIFY changed)
+  Q_PROPERTY(qreal bangPopRebounceScale READ bangPopRebounceScale NOTIFY changed)
+  Q_PROPERTY(int bangPopMinDurationMs READ bangPopMinDurationMs NOTIFY changed)
+  Q_PROPERTY(int bangPopRebounceDurationMs READ bangPopRebounceDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal bangPopSplashAlpha READ bangPopSplashAlpha NOTIFY changed)
+  Q_PROPERTY(qreal bangPopBorderGlowAlpha READ bangPopBorderGlowAlpha NOTIFY changed)
+  Q_PROPERTY(qreal bangPopShadowGlowAlpha READ bangPopShadowGlowAlpha NOTIFY changed)
+  Q_PROPERTY(int bangPopDecayDurationMs READ bangPopDecayDurationMs NOTIFY changed)
+  Q_PROPERTY(bool bangPopAutoIconColor READ bangPopAutoIconColor NOTIFY changed)
+  Q_PROPERTY(bool hasBangPopFallbackColor READ hasBangPopFallbackColor NOTIFY changed)
+  Q_PROPERTY(QColor bangPopFallbackColor READ bangPopFallbackColor NOTIFY changed)
+
+  Q_PROPERTY(bool pageTransitionEnabled READ pageTransitionEnabled NOTIFY changed)
+  Q_PROPERTY(int pageTransitionDurationMs READ pageTransitionDurationMs NOTIFY changed)
+  Q_PROPERTY(int pageTransitionSlideDistance READ pageTransitionSlideDistance NOTIFY changed)
+
+  Q_PROPERTY(bool completerPopEnabled READ completerPopEnabled NOTIFY changed)
+  Q_PROPERTY(int completerPopDurationMs READ completerPopDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal completerPopStartScale READ completerPopStartScale NOTIFY changed)
+
+  Q_PROPERTY(bool quickAccessPopEnabled READ quickAccessPopEnabled NOTIFY changed)
+  Q_PROPERTY(int quickAccessPopDurationMs READ quickAccessPopDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal quickAccessPopStartScale READ quickAccessPopStartScale NOTIFY changed)
+
 signals:
   void changed();
 
@@ -342,6 +401,8 @@ public:
   int searchBarTextWeight() const;
   qreal searchBarAskAiTextSize() const;
   int searchBarAskAiSpacing() const;
+  int searchBarAskAiOffsetX() const;
+  int searchBarAskAiOffsetY() const;
 
   bool searchLeadingIconEnabled() const;
   bool searchLeadingIconOnSubpages() const;
@@ -401,6 +462,10 @@ public:
   qreal aliasSurfaceAlpha() const;
   qreal aliasBorderAlpha() const;
   int aliasSpaceIconSize() const;
+  int aliasOffsetX() const;
+  int aliasOffsetY() const;
+  int aliasContentOffsetX() const;
+  int aliasContentOffsetY() const;
   int quickAccessSize() const;
   int quickAccessRadius() const;
 
@@ -473,6 +538,10 @@ public:
   qreal keycapSurfaceAlpha() const;
   qreal keycapBorderAlpha() const;
   int keycapBorderWidth() const;
+  int keycapOffsetX() const;
+  int keycapOffsetY() const;
+  int keycapContentOffsetX() const;
+  int keycapContentOffsetY() const;
   int tabKeycapHeight() const;
   int tabKeycapMinWidth() const;
   int tabKeycapHorizontalPadding() const;
@@ -480,6 +549,10 @@ public:
   qreal tabKeycapFontSize() const;
   int tabKeycapFontWeight() const;
   int tabKeycapBorderWidth() const;
+  int tabKeycapOffsetX() const;
+  int tabKeycapOffsetY() const;
+  int statusBarKeycapOffsetX() const;
+  int statusBarKeycapOffsetY() const;
 
   int statusBarPillHeight() const;
   int statusBarPillRadius() const;
@@ -560,7 +633,52 @@ public:
   bool hasScrollbarColor() const;
   QColor scrollbarColor() const;
 
+  bool animationsEnabled() const;
+  qreal animSpeedScale() const;
+
+  bool compactMorphEnabled() const;
+  int compactMorphDurationMs() const;
+  QString compactMorphEasing() const;
+  qreal compactMorphOvershoot() const;
+  bool compactMorphBlurSyncLive() const;
+
+  bool openPopEnabled() const;
+  int openPopDurationMs() const;
+  qreal openPopStartScale() const;
+  qreal openPopOvershoot() const;
+  int openPopOffsetY() const;
+
+  bool bangPopEnabled() const;
+  bool bangPopTriggerOnAlias() const;
+  bool bangPopTriggerOnCompleter() const;
+  bool bangPopTriggerOnAiTab() const;
+  bool bangPopTriggerOnActivate() const;
+  qreal bangPopMinScale() const;
+  qreal bangPopRebounceScale() const;
+  int bangPopMinDurationMs() const;
+  int bangPopRebounceDurationMs() const;
+  qreal bangPopSplashAlpha() const;
+  qreal bangPopBorderGlowAlpha() const;
+  qreal bangPopShadowGlowAlpha() const;
+  int bangPopDecayDurationMs() const;
+  bool bangPopAutoIconColor() const;
+  bool hasBangPopFallbackColor() const;
+  QColor bangPopFallbackColor() const;
+
+  bool pageTransitionEnabled() const;
+  int pageTransitionDurationMs() const;
+  int pageTransitionSlideDistance() const;
+
+  bool completerPopEnabled() const;
+  int completerPopDurationMs() const;
+  qreal completerPopStartScale() const;
+
+  bool quickAccessPopEnabled() const;
+  int quickAccessPopDurationMs() const;
+  qreal quickAccessPopStartScale() const;
+
 private:
+  int scaledDurationMs(bool featureEnabled, int rawMs) const;
   static const config::WindowConfig &winCfg();
   static const config::UiLayoutConfig &uiCfg();
   static bool parseColor(const std::string &hex, QColor *out = nullptr);

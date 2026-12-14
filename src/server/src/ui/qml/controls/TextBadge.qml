@@ -18,6 +18,8 @@ Item {
     property real badgeSurfaceAlpha: Config.ui.aliasSurfaceAlpha
     property real badgeBorderAlpha: Config.ui.aliasBorderAlpha
     property int badgeSpaceIconSize: Config.ui.aliasSpaceIconSize
+    property int badgeContentOffsetX: 0
+    property int badgeContentOffsetY: 0
 
     readonly property color _surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, root.badgeSurfaceAlpha)
     readonly property color _borderColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, root.badgeBorderAlpha)
@@ -48,6 +50,8 @@ Item {
             id: badgeLabel
             visible: !root._hasSpaceTokens
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: root.badgeContentOffsetX
+            anchors.verticalCenterOffset: root.badgeContentOffsetY
             width: Math.min(implicitWidth, Math.max(0, parent.width - 2 * root.badgeHorizontalPadding))
             text: root.text
             color: root.contentColor
@@ -62,6 +66,8 @@ Item {
             id: badgeTokenRow
             visible: root._hasSpaceTokens
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: root.badgeContentOffsetX
+            anchors.verticalCenterOffset: root.badgeContentOffsetY
             spacing: 3
 
             Repeater {

@@ -36,6 +36,7 @@ LauncherWindowBase {
             windowHeight: root._h
             windowWidth: root._w
             inset: root.appearance.contentInset
+            barTopY: floatingStatusBar.y - root.appearance.contentInset - (root.headerOverlap > 0 ? 0 : root.headerHeight)
         }
     }
     Component {
@@ -70,8 +71,54 @@ LauncherWindowBase {
 
     readonly property int _w: Launcher.overrideWidth || Config.windowWidth
     readonly property int _h: Launcher.overrideHeight || Config.windowHeight
-    readonly property int _contentH: Launcher.compacted ? root.appearance.searchBarHeight + 2 * root.appearance.contentInset : root._h
+    readonly property int _compactH: root.appearance.searchBarHeight + 2 * root.appearance.contentInset
+    readonly property real _morphSpan: Math.max(0, root._h - root._compactH)
+    property real _expandProgress: Launcher.compacted ? 0.0 : 1.0
+    readonly property real _clampedProgress: Math.max(0, Math.min(1, _expandProgress))
+    readonly property real morphContentH: Math.max(root._compactH, Math.min(root._h + Math.max(0, root.shadowPadding - 2), root._compactH + root._morphSpan * _expandProgress))
+    readonly property bool _showingBody: root._expandProgress > 0.01
     readonly property int expandedHeight: root._h + 2 * shadowPadding
+
+    property real _openScale: 1.0
+    property real _openY: 0
+    property real _openOpacity: 1.0
+    property real _bangScale: 1.0
+    property real _bangGlow: 0.0
+    property real _shakeX: 0
+    property color _bangColor: Theme.accent
+    property bool _expandMorphArmed: false
+
+    readonly property color _baseInnerBorder: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
+    readonly property color _baseOuterBorder: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
+
+    function blendColor(baseColor, accentColor, amount) {
+        const t = Math.max(0, Math.min(1, amount));
+        if (t <= 0.001)
+            return baseColor;
+        return Qt.rgba(baseColor.r + (accentColor.r - baseColor.r) * t, baseColor.g + (accentColor.g - baseColor.g) * t, baseColor.b + (accentColor.b - baseColor.b) * t, Math.max(baseColor.a, Math.min(1.0, baseColor.a + (1.0 - baseColor.a) * t * 0.65)));
+    }
+
+    function syncCompactMorph(animate) {
+        const target = Launcher.compacted ? 0.0 : 1.0;
+        if (!animate || !Config.ui.compactMorphEnabled || !root.visible) {
+            compactMorphAnim.stop();
+            _expandProgress = target;
+            return;
+        }
+        compactMorphAnim.stop();
+        compactMorphAnim.from = _expandProgress;
+        compactMorphAnim.to = target;
+        compactMorphAnim.restart();
+    }
+
+    readonly property int _morphEasingType: {
+        const e = Config.ui.compactMorphEasing;
+        if (e === "out_back")
+            return Easing.OutBack;
+        if (e === "out_cubic")
+            return Easing.OutCubic;
+        return Easing.OutExpo;
+    }
 
     width: root._w + 2 * shadowPadding
     height: expandedHeight
@@ -86,7 +133,96 @@ LauncherWindowBase {
 
     WindowMaterial.enabled: root.blurEnabled && !root.nativeChrome
     WindowMaterial.radius: root.cornerRadius
-    WindowMaterial.region: Qt.rect(shadowPadding, shadowPadding, root._w, Launcher.compacted ? root._contentH : root._h)
+    WindowMaterial.region: Qt.rect(shadowPadding, shadowPadding, root._w, Config.ui.compactMorphBlurSyncLive ? Math.round(root.morphContentH) : ((!compactMorphAnim.running && Launcher.compacted) ? root._compactH : root._h))
+
+    NumberAnimation {
+        id: compactMorphAnim
+        target: root
+        property: "_expandProgress"
+        duration: Config.ui.compactMorphDurationMs
+        easing.type: root._morphEasingType
+        easing.overshoot: Config.ui.compactMorphOvershoot
+    }
+
+    ParallelAnimation {
+        id: openPopAnim
+        NumberAnimation {
+            target: root
+            property: "_openScale"
+            to: 1.0
+            duration: Config.ui.openPopDurationMs
+            easing.type: Easing.OutBack
+            easing.overshoot: Config.ui.openPopOvershoot
+        }
+        NumberAnimation {
+            target: root
+            property: "_openY"
+            to: 0
+            duration: Config.ui.openPopDurationMs
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "_openOpacity"
+            to: 1.0
+            duration: Math.max(60, Math.round(Config.ui.openPopDurationMs * 0.72))
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    SequentialAnimation {
+        id: bangScaleAnim
+        NumberAnimation {
+            target: root
+            property: "_bangScale"
+            from: 1.0
+            to: Config.ui.bangPopMinScale
+            duration: Config.ui.bangPopMinDurationMs
+            easing.type: Easing.InQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "_bangScale"
+            to: root.shadowPadding >= 6 ? Config.ui.bangPopRebounceScale : 1.0
+            duration: Math.max(40, Math.round(Config.ui.bangPopRebounceDurationMs * 0.45))
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "_bangScale"
+            to: 1.0
+            duration: Math.max(50, Math.round(Config.ui.bangPopRebounceDurationMs * 0.55))
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    SequentialAnimation {
+        id: bangGlowAnim
+        NumberAnimation {
+            target: root
+            property: "_bangGlow"
+            from: Math.max(0.15, root._bangGlow)
+            to: 1.0
+            duration: Math.max(45, Config.ui.bangPopMinDurationMs + Math.round(Config.ui.bangPopRebounceDurationMs * 0.3))
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "_bangGlow"
+            to: 0.0
+            duration: Math.max(80, Config.ui.bangPopDecayDurationMs)
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    SequentialAnimation {
+        id: bangShakeAnim
+        NumberAnimation { target: root; property: "_shakeX"; to: -6; duration: 36; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "_shakeX"; to: 5; duration: 42; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "_shakeX"; to: -4; duration: 42; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "_shakeX"; to: 2; duration: 38; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "_shakeX"; to: 0; duration: 36; easing.type: Easing.OutQuad }
+    }
 
     Item {
         id: shadowMask
@@ -99,7 +235,7 @@ LauncherWindowBase {
             x: root.shadowPadding
             y: root.shadowPadding
             width: root._w
-            height: root._contentH
+            height: Math.round(root.morphContentH)
             radius: Config.borderRounding
             color: "white"
         }
@@ -109,15 +245,28 @@ LauncherWindowBase {
         id: shadowCaster
         anchors.fill: parent
         visible: root.shadowEnabled && !root.nativeChrome
+        opacity: root._openOpacity
+        transform: [
+            Scale {
+                origin.x: root.shadowPadding + root._w / 2
+                origin.y: root.shadowPadding + Math.round(root.morphContentH) / 2
+                xScale: root._openScale * root._bangScale
+                yScale: root._openScale * root._bangScale
+            },
+            Translate {
+                x: root._shakeX
+                y: root._openY
+            }
+        ]
 
         RectangularShadow {
             x: root.shadowPadding
             y: root.shadowPadding
             width: root._w
-            height: root._contentH
+            height: Math.round(root.morphContentH)
             radius: root.cornerRadius
             blur: root.shadowPadding
-            color: root.csdShadowColor
+            color: root.blendColor(root.csdShadowColor, root._bangColor, root._bangGlow * Config.ui.bangPopShadowGlowAlpha)
         }
 
         layer.enabled: root.shadowEnabled && !root.nativeChrome
@@ -134,63 +283,126 @@ LauncherWindowBase {
         y: root.shadowPadding
         width: root._w
         height: root._h
+        opacity: root._openOpacity
+        transform: [
+            Scale {
+                origin.x: root._w / 2
+                origin.y: Math.round(root.morphContentH) / 2
+                xScale: root._openScale * root._bangScale
+                yScale: root._openScale * root._bangScale
+            },
+            Translate {
+                x: root._shakeX
+                y: root._openY
+            }
+        ]
 
         Rectangle {
-            visible: Launcher.compacted
+            id: windowBg
             width: root._w
-            height: root.appearance.searchBarHeight + 2 * root.appearance.contentInset
+            height: Math.round(root.morphContentH)
             radius: root.cornerRadius
             color: root.appearance.windowBackground
         }
 
-        SourceBlendRect {
-            visible: Launcher.compacted && !root.nativeChrome
-            width: root._w
-            height: root.appearance.searchBarHeight + 2 * root.appearance.contentInset
-            radius: root.cornerRadius
-            overlay: true
-            borderColor: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
-            borderWidth: root.appearance.innerBorderWidth
-            outerBorderColor: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
-            outerBorderWidth: root.appearance.outerBorderWidth
+        // Feathered Arc chromatic splash halo kept strictly behind content and dual borders.
+        Item {
+            id: bangSplashClipper
+            x: root.appearance.contentInset
+            y: root.appearance.contentInset
+            width: Math.max(2, root._w - 2 * root.appearance.contentInset)
+            height: Math.max(2, Math.round(root.morphContentH) - 2 * root.appearance.contentInset)
+            visible: root._bangGlow > 0.01 && Config.ui.bangPopSplashAlpha > 0.001
+            opacity: root._bangGlow * Config.ui.bangPopSplashAlpha
+            clip: true
+
+            Shape {
+                id: bangSplashShape
+                readonly property real haloW: Math.max(2, bangSplashClipper.width)
+                readonly property real haloH: Math.max(2, Math.min(bangSplashClipper.height, Math.round(root.appearance.searchBarHeight * 2.4)))
+                x: 0
+                y: 0
+                width: haloH
+                height: haloH
+                visible: bangSplashClipper.visible
+                transform: Scale {
+                    origin.x: 0
+                    origin.y: 0
+                    xScale: bangSplashShape.haloW / bangSplashShape.haloH
+                    yScale: 1
+                }
+
+                ShapePath {
+                    strokeWidth: -1
+                    strokeColor: "transparent"
+                    fillGradient: RadialGradient {
+                        centerX: bangSplashShape.haloH * 0.5
+                        centerY: bangSplashShape.haloH * 0.5
+                        centerRadius: bangSplashShape.haloH * 0.5
+                        focalX: bangSplashShape.haloH * 0.22
+                        focalY: Math.min(bangSplashShape.haloH * 0.5, root.appearance.searchBarHeight * 0.45)
+                        focalRadius: 0
+
+                        GradientStop { position: 0.0; color: root._bangColor }
+                        GradientStop { position: 0.36; color: Config.withAlpha(root._bangColor, 0.55) }
+                        GradientStop { position: 0.70; color: Config.withAlpha(root._bangColor, 0.14) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+
+                    startX: 0
+                    startY: 0
+                    PathLine { x: bangSplashShape.haloH; y: 0 }
+                    PathLine { x: bangSplashShape.haloH; y: bangSplashShape.haloH }
+                    PathLine { x: 0; y: bangSplashShape.haloH }
+                    PathLine { x: 0; y: 0 }
+                }
+            }
         }
 
-        Rectangle {
-            visible: !Launcher.compacted
+        Item {
+            id: morphBodyClipper
+            x: 0
+            y: 0
             width: root._w
-            height: root._h
-            radius: root.cornerRadius
-            color: root.appearance.windowBackground
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: root.appearance.contentInset
-            spacing: 0
+            height: Math.round(root.morphContentH)
+            clip: true
             visible: !Launcher.hasOverlay
 
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.headerOverlap > 0 ? 0 : root.headerHeight
-                visible: root.headerVisible
-            }
+            ColumnLayout {
+                x: root.appearance.contentInset
+                y: root.appearance.contentInset
+                width: root._w - 2 * root.appearance.contentInset
+                height: root._h - 2 * root.appearance.contentInset
+                spacing: 0
 
-            HorizontalLoadingBar {
-                Layout.fillWidth: true
-                implicitHeight: Launcher.searchVisible ? Config.ui.searchBarDividerHeight : 0
-                visible: Launcher.searchVisible && !Launcher.compacted && Config.ui.searchBarDividerHeight > 0
-                loading: Launcher.isLoading
-                dividerVisible: root.appearance.searchDividerVisible
-            }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: root.headerOverlap > 0 ? 0 : root.headerHeight
+                    visible: root.headerVisible
+                }
 
-            Item {
-                id: contentViewport
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                HorizontalLoadingBar {
+                    Layout.fillWidth: true
+                    implicitHeight: Launcher.searchVisible ? Config.ui.searchBarDividerHeight : 0
+                    visible: Launcher.searchVisible && root._showingBody && Config.ui.searchBarDividerHeight > 0
+                    opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.12) / 0.45))
+                    loading: Launcher.isLoading
+                    dividerVisible: root.appearance.searchDividerVisible
+                }
 
-                readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
-                readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
-                readonly property bool _pillCutoutActive: _pillCutoutCapable && !Launcher.compacted && !Launcher.hasOverlay && floatingStatusBar.visible && _macBar !== null && root.statusBarOverlap > 0
+                Item {
+                    id: contentViewport
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: root._showingBody
+                    opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.08) / 0.65))
+                    transform: Translate {
+                        y: (1.0 - root._clampedProgress) * -10
+                    }
+
+                    readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
+                    readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
+                    readonly property bool _pillCutoutActive: _pillCutoutCapable && root._expandProgress > 0.18 && !Launcher.hasOverlay && floatingStatusBar.visible && _macBar !== null && root.statusBarOverlap > 0
 
                 // Mask items remain effectively visible (hidden in main pass via ShaderEffectSource.hideSource) so
                 // live opacity/visibility transitions like menuPill always repaint the inverted cutout texture.
@@ -202,7 +414,7 @@ LauncherWindowBase {
                     visible: contentViewport._pillCutoutCapable
                     enabled: false
 
-                    readonly property real _barTopY: contentClipper.height - root.statusBarOverlap
+                    readonly property real _barTopY: floatingStatusBar.visible ? Math.min(contentClipper.height - root.statusBarOverlap, floatingStatusBar.y - root.appearance.contentInset - (root.headerOverlap > 0 ? 0 : root.headerHeight)) : contentClipper.height - root.statusBarOverlap
                     readonly property int _cutInset: Config.ui.pillOuterWidth
 
                     Rectangle {
@@ -272,10 +484,115 @@ LauncherWindowBase {
                         StackView {
                             id: commandStack
                             anchors.fill: parent
-                            visible: !Launcher.compacted
+                            clip: true
+                            visible: root._showingBody
+
+                            pushEnter: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        property: "x"
+                                        from: Config.ui.pageTransitionSlideDistance
+                                        to: 0
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        property: "opacity"
+                                        from: 0
+                                        to: 1
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            pushExit: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        property: "x"
+                                        from: 0
+                                        to: -Config.ui.pageTransitionSlideDistance * 0.45
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        property: "opacity"
+                                        from: 1
+                                        to: 0
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            popEnter: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        property: "x"
+                                        from: -Config.ui.pageTransitionSlideDistance * 0.45
+                                        to: 0
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        property: "opacity"
+                                        from: 0
+                                        to: 1
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            popExit: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        property: "x"
+                                        from: 0
+                                        to: Config.ui.pageTransitionSlideDistance
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        property: "opacity"
+                                        from: 1
+                                        to: 0
+                                        duration: Config.ui.pageTransitionDurationMs
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            replaceEnter: pushEnter
+                            replaceExit: pushExit
                         }
                     }
                 }
+            }
+        }
+        }
+
+        Loader {
+            id: floatingStatusBar
+            visible: root._expandProgress > 0.18 && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
+            opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.25) / 0.55))
+            x: 0
+            y: Math.round(root.morphContentH) - height
+            width: parent.width
+            height: root.pageFooter?.implicitHeight ?? (item as Item)?.implicitHeight ?? 0
+            active: Launcher.statusBarVisible && root.pageFooter === null
+            sourceComponent: root.statusBarComponent
+
+            Binding {
+                target: root.pageFooter
+                property: "parent"
+                value: floatingStatusBar
+                when: root.pageFooter !== null
+                restoreMode: Binding.RestoreBindingOrValue
+            }
+
+            Binding {
+                target: root.pageFooter
+                property: "width"
+                value: floatingStatusBar.width
+                when: root.pageFooter !== null
+                restoreMode: Binding.RestoreBindingOrValue
             }
         }
 
@@ -314,41 +631,15 @@ LauncherWindowBase {
             }
         }
 
-        Loader {
-            id: floatingStatusBar
-            visible: !Launcher.compacted && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: root.pageFooter?.implicitHeight ?? (item as Item)?.implicitHeight ?? 0
-            active: Launcher.statusBarVisible && root.pageFooter === null
-            sourceComponent: root.statusBarComponent
-
-            Binding {
-                target: root.pageFooter
-                property: "parent"
-                value: floatingStatusBar
-                when: root.pageFooter !== null
-                restoreMode: Binding.RestoreBindingOrValue
-            }
-
-            Binding {
-                target: root.pageFooter
-                property: "width"
-                value: floatingStatusBar.width
-                when: root.pageFooter !== null
-                restoreMode: Binding.RestoreBindingOrValue
-            }
-        }
-
         SourceBlendRect {
-            visible: !Launcher.compacted && !root.nativeChrome
-            anchors.fill: parent
+            visible: !root.nativeChrome
+            width: root._w
+            height: Math.round(root.morphContentH)
             radius: root.cornerRadius
             overlay: true
-            borderColor: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
+            borderColor: root.blendColor(root._baseInnerBorder, root._bangColor, root._bangGlow * Config.ui.bangPopBorderGlowAlpha)
             borderWidth: root.appearance.innerBorderWidth
-            outerBorderColor: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
+            outerBorderColor: root.blendColor(root._baseOuterBorder, root._bangColor, root._bangGlow * Config.ui.bangPopBorderGlowAlpha)
             outerBorderWidth: root.appearance.outerBorderWidth
         }
 
@@ -509,25 +800,48 @@ LauncherWindowBase {
 
     Connections {
         target: Launcher
+        function onCompactedChanged() {
+            root.syncCompactMorph(root._expandMorphArmed);
+        }
+        function onBangPopRequested(kind, accentColor, errorShake) {
+            if (!Config.ui.bangPopEnabled || !root.visible)
+                return;
+            const resolved = accentColor.a > 0.01 ? accentColor : (Config.ui.hasBangPopFallbackColor ? Config.ui.bangPopFallbackColor : Theme.accent);
+            root._bangColor = resolved;
+            bangGlowAnim.restart();
+            if (errorShake) {
+                bangScaleAnim.stop();
+                root._bangScale = 1.0;
+                bangShakeAnim.restart();
+            } else {
+                bangShakeAnim.stop();
+                root._shakeX = 0;
+                bangScaleAnim.restart();
+            }
+        }
         function onSearchVisibleChanged() {
             if (!Launcher.searchVisible)
                 Qt.callLater(searchBar.focusInput);
         }
         function onCommandViewPushed(componentUrl, properties) {
+            const tr = (root.visible && Config.ui.pageTransitionEnabled) ? StackView.PushTransition : StackView.Immediate;
             commandStack.push(pageComponent, {
                 viewUrl: componentUrl,
                 viewProperties: properties
-            }, StackView.Immediate);
+            }, tr);
         }
         function onCommandViewReplaced(componentUrl, properties) {
+            const tr = (root.visible && Config.ui.pageTransitionEnabled) ? StackView.ReplaceTransition : StackView.Immediate;
             commandStack.replace(commandStack.currentItem, pageComponent, {
                 viewUrl: componentUrl,
                 viewProperties: properties
-            }, StackView.Immediate);
+            }, tr);
         }
         function onCommandViewPopped() {
-            if (commandStack.depth > 1)
-                commandStack.pop(StackView.Immediate);
+            if (commandStack.depth > 1) {
+                const tr = (root.visible && Config.ui.pageTransitionEnabled) ? StackView.PopTransition : StackView.Immediate;
+                commandStack.pop(tr);
+            }
         }
         function onOverlayChanged() {
             if (Launcher.hasOverlay) {
@@ -545,15 +859,42 @@ LauncherWindowBase {
         target: Launcher.nav
         function onWindowVisiblityChanged(visible) {
             if (visible) {
+                root._expandMorphArmed = false;
+                root.syncCompactMorph(false);
                 root.aboutToShow();
                 if (root.autoPlaceOnShow && !Launcher.restoreWindowPosition())
                     Launcher.positionOnCursorScreen();
+                if (Config.ui.openPopEnabled) {
+                    openPopAnim.stop();
+                    root._openScale = Config.ui.openPopStartScale;
+                    root._openY = Config.ui.openPopOffsetY;
+                    root._openOpacity = 0.0;
+                } else {
+                    root._openScale = 1.0;
+                    root._openY = 0;
+                    root._openOpacity = 1.0;
+                }
                 root.visible = true;
                 root.raise();
                 root.requestActivate();
                 searchBar.focusInput();
+                root._expandMorphArmed = true;
+                if (Config.ui.openPopEnabled)
+                    openPopAnim.restart();
                 root.shown();
             } else {
+                root._expandMorphArmed = false;
+                openPopAnim.stop();
+                compactMorphAnim.stop();
+                bangScaleAnim.stop();
+                bangGlowAnim.stop();
+                bangShakeAnim.stop();
+                root._openScale = 1.0;
+                root._openY = 0;
+                root._openOpacity = 1.0;
+                root._bangScale = 1.0;
+                root._bangGlow = 0.0;
+                root._shakeX = 0;
                 root.visible = false;
             }
         }

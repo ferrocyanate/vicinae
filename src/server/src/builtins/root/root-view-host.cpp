@@ -95,6 +95,7 @@ bool RootViewHost::tryAliasFastTrack() {
         std::ranges::all_of(nav->completionValues(), [](auto &&pair) { return pair.second.isEmpty(); });
     if (isEmpty) {
       nav->requestCompleterFocus();
+      nav->requestVisualEffect(QStringLiteral("alias"), item->iconUrl());
       return true;
     }
     return false;
@@ -102,6 +103,7 @@ bool RootViewHost::tryAliasFastTrack() {
 
   // no-view command cannot use fast track
   if (item->supportsAliasSpaceShortcut()) {
+    nav->requestVisualEffect(QStringLiteral("alias"), item->iconUrl());
     m_model->activateSelected();
     return true;
   }

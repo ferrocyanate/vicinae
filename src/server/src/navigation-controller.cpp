@@ -51,6 +51,10 @@ void NavigationController::closeWindowOnFocusLoss() {
 
 void NavigationController::requestCompleterFocus() { emit completerFocusedRequested(); }
 
+void NavigationController::requestVisualEffect(const QString &kind, const ImageURL &icon) const {
+  emit visualEffectRequested(kind, icon);
+}
+
 void NavigationController::setNavigationTitle(const QString &navigationTitle, const BaseView *caller) {
   if (auto state = findViewState(VALUE_OR(caller, topView()))) {
     state->navigation.title = navigationTitle;
@@ -533,8 +537,20 @@ void NavigationController::executeActionNow(AbstractAction *action) {
     }
   }
 
+  const bool autoClose = action->autoClose();
+  ImageURL effectIcon =
+      (state->completer && state->completer->icon) ? state->completer->icon : action->icon().value_or(ImageURL{});
+  if (!effectIcon) effectIcon = state->navigation.icon;
+
   action->execute(&m_ctx);
-  if (action->autoClose()) { closeWindow({.clearRootSearch = true}); }
+
+  if (!autoClose) {
+    if (!effectIcon) {
+      if (const auto *nextState = topState()) { effectIcon = nextState->navigation.icon; }
+    }
+    emit visualEffectRequested(QStringLiteral("activate"), effectIcon);
+  }
+  if (autoClose) { closeWindow({.clearRootSearch = true}); }
   closeActionPanel();
 }
 

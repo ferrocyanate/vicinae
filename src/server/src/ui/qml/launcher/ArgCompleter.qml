@@ -16,7 +16,48 @@ RowLayout {
     readonly property int maxArgs: 3
     readonly property var visibleArgs: args ? args.slice(0, maxArgs) : []
 
+    property real _popScale: 1.0
+    property real _popOpacity: 1.0
+
     spacing: 4
+    opacity: _popOpacity
+    transform: Scale {
+        origin.x: 12
+        origin.y: root.height / 2
+        xScale: root._popScale
+        yScale: root._popScale
+    }
+
+    ParallelAnimation {
+        id: completerPopAnim
+        NumberAnimation {
+            target: root
+            property: "_popScale"
+            from: Config.ui.completerPopStartScale
+            to: 1.0
+            duration: Config.ui.completerPopDurationMs
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.15
+        }
+        NumberAnimation {
+            target: root
+            property: "_popOpacity"
+            from: 0
+            to: 1
+            duration: Math.max(60, Math.round(Config.ui.completerPopDurationMs * 0.75))
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible && Config.ui.completerPopEnabled) {
+            completerPopAnim.restart();
+        } else {
+            completerPopAnim.stop();
+            _popScale = 1.0;
+            _popOpacity = 1.0;
+        }
+    }
 
     component ArgField: Rectangle {
         property string currentValue: ""

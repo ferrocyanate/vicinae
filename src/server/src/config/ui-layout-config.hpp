@@ -93,6 +93,8 @@ struct SearchBarLayoutConfig {
   int textWeight = 400;
   float askAiTextSize = 0.0F;
   int askAiSpacing = -1;
+  int askAiOffsetX = 0;
+  int askAiOffsetY = 0;
   SearchLeadingIconConfig leadingIcon;
 };
 
@@ -114,6 +116,8 @@ template <> struct Partial<SearchBarLayoutConfig> {
   std::optional<int> textWeight;
   std::optional<float> askAiTextSize;
   std::optional<int> askAiSpacing;
+  std::optional<int> askAiOffsetX;
+  std::optional<int> askAiOffsetY;
   std::optional<Partial<SearchLeadingIconConfig>> leadingIcon;
 };
 
@@ -163,6 +167,10 @@ struct ListLayoutConfig {
   float aliasSurfaceAlpha = 0.08F;
   float aliasBorderAlpha = 0.14F;
   int aliasSpaceIconSize = -1;
+  int aliasOffsetX = 0;
+  int aliasOffsetY = 0;
+  int aliasContentOffsetX = 0;
+  int aliasContentOffsetY = 0;
   int quickAccessSize = 20;
   int quickAccessRadius = 5;
 
@@ -216,6 +224,10 @@ template <> struct Partial<ListLayoutConfig> {
   std::optional<float> aliasSurfaceAlpha;
   std::optional<float> aliasBorderAlpha;
   std::optional<int> aliasSpaceIconSize;
+  std::optional<int> aliasOffsetX;
+  std::optional<int> aliasOffsetY;
+  std::optional<int> aliasContentOffsetX;
+  std::optional<int> aliasContentOffsetY;
   std::optional<int> quickAccessSize;
   std::optional<int> quickAccessRadius;
   std::optional<int> sectionHeaderHeight;
@@ -299,6 +311,10 @@ struct KeycapsConfig {
   float surfaceAlpha = -1.0F;
   float borderAlpha = -1.0F;
   int borderWidth = 1;
+  int offsetX = 0;
+  int offsetY = 0;
+  int contentOffsetX = 0;
+  int contentOffsetY = 0;
 
   int tabHeight = -1;
   int tabMinWidth = -1;
@@ -307,6 +323,10 @@ struct KeycapsConfig {
   float tabFontSize = -1.0F;
   int tabFontWeight = -1;
   int tabBorderWidth = -1;
+  int tabOffsetX = 0;
+  int tabOffsetY = 0;
+  int statusBarOffsetX = 0;
+  int statusBarOffsetY = 0;
 };
 
 template <> struct Partial<KeycapsConfig> {
@@ -325,6 +345,10 @@ template <> struct Partial<KeycapsConfig> {
   std::optional<float> surfaceAlpha;
   std::optional<float> borderAlpha;
   std::optional<int> borderWidth;
+  std::optional<int> offsetX;
+  std::optional<int> offsetY;
+  std::optional<int> contentOffsetX;
+  std::optional<int> contentOffsetY;
   std::optional<int> tabHeight;
   std::optional<int> tabMinWidth;
   std::optional<int> tabHorizontalPadding;
@@ -332,6 +356,10 @@ template <> struct Partial<KeycapsConfig> {
   std::optional<float> tabFontSize;
   std::optional<int> tabFontWeight;
   std::optional<int> tabBorderWidth;
+  std::optional<int> tabOffsetX;
+  std::optional<int> tabOffsetY;
+  std::optional<int> statusBarOffsetX;
+  std::optional<int> statusBarOffsetY;
 };
 
 struct StatusBarLayoutConfig {
@@ -502,6 +530,132 @@ template <> struct Partial<ScrollbarLayoutConfig> {
   std::optional<std::string> color;
 };
 
+struct CompactMorphAnimConfig {
+  bool enabled = true;
+  int durationMs = 230;
+  std::string easing = "out_expo"; // out_expo, out_back, out_cubic
+  float overshoot = 0.6F;
+  std::string blurRegionSync = "live"; // live, snap
+};
+
+template <> struct Partial<CompactMorphAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<std::string> easing;
+  std::optional<float> overshoot;
+  std::optional<std::string> blurRegionSync;
+};
+
+struct OpenPopAnimConfig {
+  bool enabled = true;
+  int durationMs = 170;
+  float startScale = 0.955F;
+  float overshoot = 1.1F;
+  int offsetY = -8;
+};
+
+template <> struct Partial<OpenPopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<float> startScale;
+  std::optional<float> overshoot;
+  std::optional<int> offsetY;
+};
+
+struct BangPopAnimConfig {
+  bool enabled = true;
+  bool triggerOnAlias = true;
+  bool triggerOnCompleter = true;
+  bool triggerOnAiTab = true;
+  bool triggerOnActivate = true;
+  float minScale = 0.972F;
+  float rebounceScale = 1.018F;
+  int minDurationMs = 65;
+  int rebounceDurationMs = 210;
+  float splashAlpha = 0.22F;
+  float borderGlowAlpha = 0.65F;
+  float shadowGlowAlpha = 0.45F;
+  int decayDurationMs = 380;
+  bool autoIconColor = true;
+  std::string fallbackColor;
+};
+
+template <> struct Partial<BangPopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<bool> triggerOnAlias;
+  std::optional<bool> triggerOnCompleter;
+  std::optional<bool> triggerOnAiTab;
+  std::optional<bool> triggerOnActivate;
+  std::optional<float> minScale;
+  std::optional<float> rebounceScale;
+  std::optional<int> minDurationMs;
+  std::optional<int> rebounceDurationMs;
+  std::optional<float> splashAlpha;
+  std::optional<float> borderGlowAlpha;
+  std::optional<float> shadowGlowAlpha;
+  std::optional<int> decayDurationMs;
+  std::optional<bool> autoIconColor;
+  std::optional<std::string> fallbackColor;
+};
+
+struct PageTransitionAnimConfig {
+  bool enabled = true;
+  int durationMs = 150;
+  int slideDistance = 22;
+};
+
+template <> struct Partial<PageTransitionAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<int> slideDistance;
+};
+
+struct CompleterPopAnimConfig {
+  bool enabled = true;
+  int durationMs = 160;
+  float startScale = 0.88F;
+};
+
+template <> struct Partial<CompleterPopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<float> startScale;
+};
+
+struct QuickAccessPopAnimConfig {
+  bool enabled = true;
+  int durationMs = 110;
+  float startScale = 0.78F;
+};
+
+template <> struct Partial<QuickAccessPopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<float> startScale;
+};
+
+struct AnimationsConfig {
+  bool enabled = true;
+  float speedScale = 1.0F;
+  CompactMorphAnimConfig compactMorph;
+  OpenPopAnimConfig openPop;
+  BangPopAnimConfig bangPop;
+  PageTransitionAnimConfig pageTransition;
+  CompleterPopAnimConfig completerPop;
+  QuickAccessPopAnimConfig quickAccessPop;
+};
+
+template <> struct Partial<AnimationsConfig> {
+  std::optional<bool> enabled;
+  std::optional<float> speedScale;
+  std::optional<Partial<CompactMorphAnimConfig>> compactMorph;
+  std::optional<Partial<OpenPopAnimConfig>> openPop;
+  std::optional<Partial<BangPopAnimConfig>> bangPop;
+  std::optional<Partial<PageTransitionAnimConfig>> pageTransition;
+  std::optional<Partial<CompleterPopAnimConfig>> completerPop;
+  std::optional<Partial<QuickAccessPopAnimConfig>> quickAccessPop;
+};
+
 struct UiLayoutConfig {
   bool scrollFadeEnabled = true;
   bool overlaySearchBar = false;
@@ -516,6 +670,7 @@ struct UiLayoutConfig {
   PopupsLayoutConfig popups;
   GridLayoutConfig grid;
   ScrollbarLayoutConfig scrollbar;
+  AnimationsConfig animations;
 };
 
 template <> struct Partial<UiLayoutConfig> {
@@ -532,6 +687,7 @@ template <> struct Partial<UiLayoutConfig> {
   std::optional<Partial<PopupsLayoutConfig>> popups;
   std::optional<Partial<GridLayoutConfig>> grid;
   std::optional<Partial<ScrollbarLayoutConfig>> scrollbar;
+  std::optional<Partial<AnimationsConfig>> animations;
 };
 
 } // namespace config
@@ -551,6 +707,13 @@ VICINAE_UI_SNAKE_CASIFY(config::StatusBarLayoutConfig);
 VICINAE_UI_SNAKE_CASIFY(config::PopupsLayoutConfig);
 VICINAE_UI_SNAKE_CASIFY(config::GridLayoutConfig);
 VICINAE_UI_SNAKE_CASIFY(config::ScrollbarLayoutConfig);
+VICINAE_UI_SNAKE_CASIFY(config::CompactMorphAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::OpenPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::BangPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::PageTransitionAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::CompleterPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::QuickAccessPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::AnimationsConfig);
 VICINAE_UI_SNAKE_CASIFY(config::UiLayoutConfig);
 
 #undef VICINAE_UI_SNAKE_CASIFY

@@ -12,6 +12,8 @@
 #include "ui/views/view-utils.hpp"
 #include "ui/action-panel/action-panel-controller.hpp"
 #include "ui/image/image-renderer.hpp"
+#include "ui/image/accent-extractor.hpp"
+#include "theme/theme.hpp"
 #include "services/news/news-service.hpp"
 #include "ui/alert/alert-model.hpp"
 #include "ui/views/bridge-view.hpp"
@@ -233,6 +235,7 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
   connect(nav, &NavigationController::completerFocusedRequested, this,
           &LauncherWindow::completerFocusRequested);
   connect(nav, &NavigationController::completionCreated, this, [this](const CompleterState &state) {
+    const bool wasCompleter = m_hasCompleter;
     m_hasCompleter = true;
     m_completerArgs.clear();
     for (const auto &arg : state.args) {
@@ -262,6 +265,10 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
     emit completerChanged();
     emit completerValuesChanged();
     updateCanAskAI();
+
+    if (!wasCompleter && m_ctx.services->config()->value().launcherWindow.layout.animations.bangPop.triggerOnCompleter) {
+      triggerBangPop(QStringLiteral("completer"), state.icon);
+    }
   });
 
   connect(nav, &NavigationController::completionDestroyed, this, [this]() {
@@ -282,8 +289,18 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
     emit completerValuesChanged();
   });
 
-  connect(nav, &NavigationController::invalidCompletionFired, this,
-          &LauncherWindow::completerValidationFailed);
+  connect(nav, &NavigationController::invalidCompletionFired, this, [this]() {
+    triggerBangPop(QStringLiteral("error"), {}, true, QColor(QStringLiteral("#ef4444")));
+    emit completerValidationFailed();
+  });
+  connect(nav, &NavigationController::visualEffectRequested, this,
+          [this](const QString &kind, const ImageURL &icon) {
+            const auto &bangCfg =
+                m_ctx.services->config()->value().launcherWindow.layout.animations.bangPop;
+            if (kind == QLatin1String("alias") && !bangCfg.triggerOnAlias) return;
+            if (kind == QLatin1String("activate") && !bangCfg.triggerOnActivate) return;
+            triggerBangPop(kind, icon);
+          });
 
   if (m_hudBridge) {
     connect(nav, &NavigationController::showHudRequested, m_hudBridge, &HudBridge::show);
@@ -655,6 +672,9 @@ void LauncherWindow::forwardSearchText(const QString &text) {
 void LauncherWindow::handleTab() {
   if (!m_canAskAI || !m_ctx.navigation->isRootSearch()) return;
 
+  if (m_ctx.services->config()->value().launcherWindow.layout.animations.bangPop.triggerOnAiTab) {
+    triggerBangPop(QStringLiteral("ai_tab"), ImageURL::builtin(BuiltinIcon::Stars));
+  }
   m_ctx.navigation->activateEntrypoint(
       EntrypointId{std::string(QuickAI::REPOSITORY_ID), std::string(QuickAI::COMMAND_ID)},
       {.props = {.fallbackText = m_ctx.navigation->searchText()}});
@@ -1044,3 +1064,52 @@ void LauncherWindow::updateLayerShellProps() {
 }
 
 NavigationController *LauncherWindow::nav() const { return m_ctx.navigation.get(); }
+
+QColor LauncherWindow::resolveIconAccent(const QString &sourceUrl) const {
+  if (sourceUrl.isEmpty()) return {};
+  return resolveAccentColor(ImageURL(sourceUrl));
+}
+
+QColor LauncherWindow::resolveAccentColor(const ImageURL &url) const {
+  if (!url.isValid()) return {};
+
+  const auto &theme = ThemeService::instance().theme();
+  if (auto bg = url.backgroundTint()) {
+    const QColor c = theme.resolve(*bg);
+    if (c.isValid() && c.hsvSaturation() >= 38) return c;
+  }
+  if (auto fill = url.fillColor()) {
+    const QColor c = theme.resolve(*fill);
+    if (c.isValid() && c.hsvSaturation() >= 38) return c;
+  }
+
+  const bool darkTheme = !theme.isLight();
+  const QString key = url.toString() + (darkTheme ? QStringLiteral(":d") : QStringLiteral(":l"));
+  if (const auto it = m_accentCache.constFind(key); it != m_accentCache.constEnd()) {
+    return *it;
+  }
+
+  QColor extracted;
+  if (const auto frame = ImageRendering::cachedFrame(url)) {
+    extracted = ImageAccent::extractDominantAccent(*frame, darkTheme);
+  }
+  if (m_accentCache.size() >= 128) m_accentCache.clear();
+  m_accentCache.insert(key, extracted);
+  return extracted;
+}
+
+void LauncherWindow::triggerBangPop(const QString &kind, const ImageURL &icon, bool errorShake,
+                                    const QColor &overrideColor) {
+  const auto &animCfg = m_ctx.services->config()->value().launcherWindow.layout.animations;
+  if (!animCfg.enabled || !animCfg.bangPop.enabled) return;
+
+  if (!errorShake && m_bangPopCooldown.isValid() && m_bangPopCooldown.elapsed() < 90) {
+    return;
+  }
+  m_bangPopCooldown.restart();
+  m_lastBangKind = kind;
+
+  QColor resolved = overrideColor;
+  if (!resolved.isValid() && animCfg.bangPop.autoIconColor) { resolved = resolveAccentColor(icon); }
+  emit bangPopRequested(kind, resolved, errorShake);
+}

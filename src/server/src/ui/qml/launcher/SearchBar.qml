@@ -404,6 +404,10 @@ Item {
 
             spacing: Config.ui.searchBarAskAiSpacing
             Layout.alignment: Qt.AlignVCenter
+            transform: Translate {
+                x: Config.ui.searchBarAskAiOffsetX
+                y: Config.ui.searchBarAskAiOffsetY
+            }
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -423,6 +427,10 @@ Item {
                 keycapFontSize: Config.ui.tabKeycapFontSize
                 keycapFontWeight: Config.ui.tabKeycapFontWeight
                 keycapBorderWidth: Config.ui.tabKeycapBorderWidth
+                transform: Translate {
+                    x: Config.ui.tabKeycapOffsetX
+                    y: Config.ui.tabKeycapOffsetY
+                }
             }
         }
 

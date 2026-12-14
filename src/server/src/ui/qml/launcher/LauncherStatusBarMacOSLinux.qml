@@ -13,6 +13,7 @@ Item {
     required property int windowHeight
     required property int windowWidth
     required property int inset
+    property real barTopY: -1
 
     readonly property int pillHeight: Config.ui.statusBarPillHeight
     readonly property int pillRadius: Config.ui.statusBarPillRadius >= 0 ? Config.ui.statusBarPillRadius : Math.round(pillHeight / 2)
@@ -66,12 +67,13 @@ Item {
     implicitHeight: Config.ui.statusBarHeight + root.inset
 
     readonly property bool _blurEnabled: Config.blurEnabled && Config.ui.statusBarBlurEnabled && root.backdrop !== null
-    readonly property bool _blurActive: root._blurEnabled && root.visible && (root.Window.window?.visible ?? false) && !Launcher.compacted && root.backdrop.width > 0 && root.backdrop.height > 0
+    readonly property bool _blurActive: root._blurEnabled && root.visible && (root.Window.window?.visible ?? false) && root.backdrop.width > 0 && root.backdrop.height > 0
 
     // Clamped backdrop region inside root.backdrop so downsampled blur never samples out-of-bounds void.
     readonly property real _capW: root.backdrop ? Math.max(1, root.backdrop.width) : Math.max(1, root.width - 2 * root.inset)
-    readonly property real _capY: root.backdrop ? Math.max(0, root.backdrop.height - (root.height - root.inset) - root.backdropPad) : 0
-    readonly property real _capH: root.backdrop ? Math.max(1, root.backdrop.height - _capY) : Math.max(1, root.height + root.backdropPad)
+    readonly property real _capTop: root.backdrop ? (root.barTopY >= 0 ? root.barTopY : root.backdrop.height - (root.height - root.inset)) : 0
+    readonly property real _capY: root.backdrop ? Math.max(0, _capTop - root.backdropPad) : 0
+    readonly property real _capH: root.backdrop ? Math.max(1, Math.min(root.backdrop.height - _capY, (_capTop - _capY) + (root.height - root.inset))) : Math.max(1, root.height + root.backdropPad)
     readonly property real _blurX: root.inset
     readonly property real _blurY: (root.height - root.inset) - root._capH
 
@@ -628,6 +630,10 @@ Item {
                 keycapIconSize: Config.ui.statusBarKeycapIconSize
                 surfaceColor: root.keycapSurface
                 borderColor: root.keycapBorder
+                transform: Translate {
+                    x: Config.ui.statusBarKeycapOffsetX
+                    y: Config.ui.statusBarKeycapOffsetY
+                }
             }
         }
     }

@@ -17,8 +17,9 @@ Item {
     opacity: active ? 1 : 0
 
     Behavior on opacity {
+        enabled: Config.ui.quickAccessPopEnabled
         NumberAnimation {
-            duration: 120
+            duration: Config.ui.quickAccessPopDurationMs
             easing.type: Easing.OutCubic
         }
     }
@@ -96,6 +97,7 @@ Item {
         model: root.visible ? root.list.contentItem.children : []
 
         ShortcutBadge {
+            id: qaBadge
             required property Item modelData
             readonly property SelectableDelegate row: (modelData as Loader)?.item as SelectableDelegate
             readonly property int shortcutIndex: row?.quickAccessIndex ?? -1
@@ -108,16 +110,42 @@ Item {
             keycapSize: Config.ui.quickAccessSize
             keycapRadius: Config.ui.quickAccessRadius
             surfaceColor: Qt.tint(Theme.background, Config.withAlpha(contentColor, 0.08))
-            transform: Translate {
-                x: root.active ? 0 : 8
+            transform: [
+                Scale {
+                    origin.x: qaBadge.width / 2
+                    origin.y: qaBadge.height / 2
+                    xScale: root.active ? 1.0 : Config.ui.quickAccessPopStartScale
+                    yScale: root.active ? 1.0 : Config.ui.quickAccessPopStartScale
 
-                Behavior on x {
-                    NumberAnimation {
-                        duration: 120
-                        easing.type: Easing.OutCubic
+                    Behavior on xScale {
+                        enabled: Config.ui.quickAccessPopEnabled
+                        NumberAnimation {
+                            duration: Config.ui.quickAccessPopDurationMs
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.15
+                        }
+                    }
+                    Behavior on yScale {
+                        enabled: Config.ui.quickAccessPopEnabled
+                        NumberAnimation {
+                            duration: Config.ui.quickAccessPopDurationMs
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.15
+                        }
+                    }
+                },
+                Translate {
+                    x: root.active ? 0 : 8
+
+                    Behavior on x {
+                        enabled: Config.ui.quickAccessPopEnabled
+                        NumberAnimation {
+                            duration: Config.ui.quickAccessPopDurationMs
+                            easing.type: Easing.OutCubic
+                        }
                     }
                 }
-            }
+            ]
         }
     }
 }

@@ -2,6 +2,9 @@
 #include "ui/qml-engine-scope.hpp"
 #include "common/context.hpp"
 #include "ui/image/image-url.hpp"
+#include <QColor>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QQmlApplicationEngine>
 #include <QTimer>
@@ -152,6 +155,7 @@ public:
   QVariantList dragGuideYs() const { return m_dragGuideYs; }
   int dragActiveAnchor() const { return m_dragActiveAnchor; }
   Q_INVOKABLE void openFooterMenu();
+  Q_INVOKABLE QColor resolveIconAccent(const QString &sourceUrl) const;
 
 signals:
   void compactedChanged();
@@ -178,6 +182,7 @@ signals:
   void completerValuesChanged();
   void completerValidationFailed();
   void completerFocusRequested();
+  void bangPopRequested(const QString &kind, const QColor &accentColor, bool errorShake);
   void windowSizeOverrideChanged();
   void overlayChanged();
   void lsChanged();
@@ -211,6 +216,9 @@ private:
   void buildFooterMenu();
   void setCommandHeld(bool held);
   void syncCommandHeld(const QKeyEvent *event);
+  QColor resolveAccentColor(const ImageURL &url) const;
+  void triggerBangPop(const QString &kind, const ImageURL &icon, bool errorShake = false,
+                      const QColor &overrideColor = {});
 
   ApplicationContext &m_ctx;
   ActionPanelController *m_actionPanel;
@@ -277,6 +285,9 @@ private:
   bool m_hasCompleter = false;
   bool m_commandHeld = false;
   QTimer m_commandHoldTimer;
+  QElapsedTimer m_bangPopCooldown;
+  QString m_lastBangKind;
+  mutable QHash<QString, QColor> m_accentCache;
   QVariantList m_completerArgs;
   QString m_completerIcon;
   QVariantList m_completerValues;

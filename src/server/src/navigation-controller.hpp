@@ -130,6 +130,7 @@ signals:
   void completionCreated(const CompleterState &completer) const;
   void completionDestroyed() const;
   void completerFocusedRequested() const;
+  void visualEffectRequested(const QString &kind, const ImageURL &icon = {}) const;
 
   void headerVisiblityChanged(bool value);
   void searchVisibilityChanged(bool value);
@@ -193,6 +194,7 @@ public:
   void confirmAlert(const QString &title, const QString &description, const std::function<void()> &onConfirm);
 
   void requestCompleterFocus();
+  void requestVisualEffect(const QString &kind, const ImageURL &icon = {}) const;
 
   void createCompletion(const ArgumentList &args, const ImageURL &icon);
   void destroyCurrentCompletion();

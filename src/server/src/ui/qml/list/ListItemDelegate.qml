@@ -63,7 +63,7 @@ SelectableDelegate {
 
             readonly property real spacing: root.appearance.rowTextSpacing
             readonly property real shortcutLeadingSpace: Config.ui.listShortcutLeadingSpace
-            readonly property real aliasSpace: (aliasBadge.visible ? aliasBadge.width + spacing : 0) + (shortcutBadge.visible ? shortcutBadge.width + spacing + shortcutLeadingSpace : 0)
+            readonly property real aliasSpace: (aliasBadge.visible ? aliasBadge.width + spacing + Math.max(0, Config.ui.aliasOffsetX) : 0) + (shortcutBadge.visible ? shortcutBadge.width + spacing + shortcutLeadingSpace + Math.max(0, Config.ui.keycapOffsetX) : 0)
             readonly property real availableForText: width - aliasSpace
             readonly property real subtitleReserved: subtitleText.visible ? Math.min(subtitleText.implicitWidth + spacing, availableForText * 0.5) : 0
 
@@ -99,8 +99,11 @@ SelectableDelegate {
                 id: aliasBadge
                 visible: root.itemAlias !== ""
                 anchors.left: subtitleText.visible ? subtitleText.right : titleText.right
-                anchors.leftMargin: visible ? textRow.spacing : 0
+                anchors.leftMargin: visible ? textRow.spacing + Config.ui.aliasOffsetX : 0
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: Config.ui.aliasOffsetY
+                badgeContentOffsetX: Config.ui.aliasContentOffsetX
+                badgeContentOffsetY: Config.ui.aliasContentOffsetY
                 renderSpaceIcon: true
                 text: root.itemAlias
             }
@@ -109,8 +112,9 @@ SelectableDelegate {
                 id: shortcutBadge
                 visible: Boolean(root.itemShortcutTokens && root.itemShortcutTokens.length > 0)
                 anchors.left: aliasBadge.visible ? aliasBadge.right : (subtitleText.visible ? subtitleText.right : titleText.right)
-                anchors.leftMargin: visible ? textRow.spacing + textRow.shortcutLeadingSpace : 0
+                anchors.leftMargin: visible ? textRow.spacing + textRow.shortcutLeadingSpace + Config.ui.keycapOffsetX : 0
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: Config.ui.keycapOffsetY
                 tokens: root.itemShortcutTokens || []
             }
         }

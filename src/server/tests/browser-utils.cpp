@@ -3,6 +3,7 @@
 #include "../src/builtins/browser/browser-icons-registry.hpp"
 #include "../src/builtins/browser/browser-shortcuts-registry.hpp"
 #include "../src/config/ui-layout-config.hpp"
+#include "../src/ui/image/accent-extractor.hpp"
 #include "../src/services/browser-extension/browser-preferences.hpp"
 #include "../src/services/browser-extension/url-utils.hpp"
 #include "../src/services/browser-extension/local-state-store.hpp"
@@ -333,6 +334,8 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "margin_left": 20,
       "ask_ai_text_size": 10.5,
       "ask_ai_spacing": 6,
+      "ask_ai_offset_x": -2,
+      "ask_ai_offset_y": 1,
       "leading_icon": { "enabled": true, "name": "raycast", "size": 18, "offset_x": 2 }
     },
     "list": {
@@ -341,7 +344,11 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "accessory_icon_size": 16,
       "alias_height": 22,
       "alias_horizontal_padding": 8,
-      "alias_space_icon_size": 15
+      "alias_space_icon_size": 15,
+      "alias_offset_x": 2,
+      "alias_offset_y": -1,
+      "alias_content_offset_x": 1,
+      "alias_content_offset_y": 1
     },
     "selection": { "color": "#3b82f6", "opacity": 0.2, "subtitle_color": "#e2e8f0" },
     "hover": { "opacity": 0.08, "subtitle_color": "#cbd5e1" },
@@ -350,9 +357,17 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "height": 22,
       "icon_size": 16,
       "status_bar_icon_size": 15,
+      "offset_x": -3,
+      "offset_y": 1,
+      "content_offset_x": 1,
+      "content_offset_y": -1,
       "tab_height": 24,
       "tab_min_width": 30,
-      "tab_radius": 7
+      "tab_radius": 7,
+      "tab_offset_x": 2,
+      "tab_offset_y": -1,
+      "status_bar_offset_x": 1,
+      "status_bar_offset_y": -1
     },
     "status_bar": {
       "pill_height": 38,
@@ -362,7 +377,17 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "morph_duration_ms": 200,
       "toast_glow_fade_stop": 0.65
     },
-    "popups": { "action_panel_radius": 16, "blur_enabled": true, "frosted_opacity": 0.7 }
+    "popups": { "action_panel_radius": 16, "blur_enabled": true, "frosted_opacity": 0.7 },
+    "animations": {
+      "enabled": true,
+      "speed_scale": 0.85,
+      "compact_morph": { "enabled": true, "duration_ms": 250, "easing": "out_back", "blur_region_sync": "snap" },
+      "open_pop": { "duration_ms": 180, "start_scale": 0.94, "offset_y": -10 },
+      "bang_pop": { "min_scale": 0.965, "rebounce_scale": 1.022, "splash_alpha": 0.26, "fallback_color": "#ff5500" },
+      "page_transition": { "duration_ms": 160, "slide_distance": 24 },
+      "completer_pop": { "duration_ms": 150, "start_scale": 0.9 },
+      "quick_access_pop": { "duration_ms": 100, "start_scale": 0.82 }
+    }
   })json";
 
   config::Partial<config::UiLayoutConfig> patch;
@@ -384,6 +409,8 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.searchBar.marginRight == 16);
   CHECK(merged.searchBar.askAiTextSize == 10.5F);
   CHECK(merged.searchBar.askAiSpacing == 6);
+  CHECK(merged.searchBar.askAiOffsetX == -2);
+  CHECK(merged.searchBar.askAiOffsetY == 1);
   CHECK(merged.searchBar.leadingIcon.enabled);
   CHECK(merged.searchBar.leadingIcon.name == "raycast");
   CHECK(merged.searchBar.leadingIcon.size == 18);
@@ -395,19 +422,69 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.list.aliasHeight == 22);
   CHECK(merged.list.aliasHorizontalPadding == 8);
   CHECK(merged.list.aliasSpaceIconSize == 15);
+  CHECK(merged.list.aliasOffsetX == 2);
+  CHECK(merged.list.aliasOffsetY == -1);
+  CHECK(merged.list.aliasContentOffsetX == 1);
+  CHECK(merged.list.aliasContentOffsetY == 1);
   CHECK(merged.selection.color == "#3b82f6");
   CHECK(merged.selection.subtitleColor == "#e2e8f0");
   CHECK(merged.hover.subtitleColor == "#cbd5e1");
   CHECK(merged.typography.titleSize == 12.5F);
   CHECK(merged.keycaps.iconSize == 16);
   CHECK(merged.keycaps.statusBarIconSize == 15);
+  CHECK(merged.keycaps.offsetX == -3);
+  CHECK(merged.keycaps.offsetY == 1);
+  CHECK(merged.keycaps.contentOffsetX == 1);
+  CHECK(merged.keycaps.contentOffsetY == -1);
   CHECK(merged.keycaps.tabHeight == 24);
   CHECK(merged.keycaps.tabMinWidth == 30);
   CHECK(merged.keycaps.tabRadius == 7);
+  CHECK(merged.keycaps.tabOffsetX == 2);
+  CHECK(merged.keycaps.tabOffsetY == -1);
+  CHECK(merged.keycaps.statusBarOffsetX == 1);
+  CHECK(merged.keycaps.statusBarOffsetY == -1);
   CHECK(merged.statusBar.pillHeight == 38);
   CHECK(merged.statusBar.pillButtonInnerRadius == 5);
   CHECK(merged.statusBar.pillButtonInset == 4);
   CHECK(merged.statusBar.pillButtonDividerSpacing == 3);
   CHECK(merged.statusBar.morphDurationMs == 200);
   CHECK(merged.popups.actionPanelRadius == 16);
+  CHECK(merged.animations.enabled);
+  CHECK(merged.animations.speedScale == 0.85F);
+  CHECK(merged.animations.compactMorph.durationMs == 250);
+  CHECK(merged.animations.compactMorph.easing == "out_back");
+  CHECK(merged.animations.compactMorph.blurRegionSync == "snap");
+  CHECK(merged.animations.openPop.startScale == 0.94F);
+  CHECK(merged.animations.openPop.offsetY == -10);
+  CHECK(merged.animations.bangPop.minScale == 0.965F);
+  CHECK(merged.animations.bangPop.rebounceScale == 1.022F);
+  CHECK(merged.animations.bangPop.splashAlpha == 0.26F);
+  CHECK(merged.animations.bangPop.fallbackColor == "#ff5500");
+  CHECK(merged.animations.bangPop.triggerOnAlias);
+  CHECK(merged.animations.pageTransition.slideDistance == 24);
+  CHECK(merged.animations.completerPop.startScale == 0.9F);
+  CHECK(merged.animations.quickAccessPop.startScale == 0.82F);
+}
+
+TEST_CASE("ImageAccent extracts saturated brand colors while skipping grayscale", "[ui-accent]") {
+  QImage whiteAndOrange(16, 16, QImage::Format_ARGB32);
+  whiteAndOrange.fill(Qt::white);
+  for (int y = 5; y < 11; ++y) {
+    for (int x = 5; x < 11; ++x) {
+      whiteAndOrange.setPixelColor(x, y, QColor(255, 92, 20));
+    }
+  }
+  const QColor accent = ImageAccent::extractDominantAccent(whiteAndOrange, true);
+  REQUIRE(accent.isValid());
+  CHECK(accent.hue() >= 10);
+  CHECK(accent.hue() <= 35);
+
+  QImage monoIcon(16, 16, QImage::Format_ARGB32);
+  monoIcon.fill(Qt::transparent);
+  for (int y = 4; y < 12; ++y) {
+    for (int x = 4; x < 12; ++x) {
+      monoIcon.setPixelColor(x, y, QColor(220, 220, 220));
+    }
+  }
+  CHECK_FALSE(ImageAccent::extractDominantAccent(monoIcon, true).isValid());
 }
