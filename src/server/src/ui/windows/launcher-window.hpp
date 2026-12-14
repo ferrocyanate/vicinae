@@ -158,6 +158,7 @@ public:
   Q_INVOKABLE QColor resolveIconAccent(const QString &sourceUrl) const;
   Q_INVOKABLE void retainViewHost(QObject *host);
   Q_INVOKABLE void releaseViewHost(QObject *host);
+  Q_INVOKABLE void syncStateBeforeShow();
   Q_INVOKABLE void finishCloseHide();
 
 signals:

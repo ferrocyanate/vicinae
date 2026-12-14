@@ -922,6 +922,7 @@ LauncherWindowBase {
         target: Launcher.nav
         function onWindowVisiblityChanged(visible) {
             if (visible) {
+                Launcher.syncStateBeforeShow();
                 const wasClosing = root._closingHidePending;
                 root._closingHidePending = false;
                 closePopAnim.stop();

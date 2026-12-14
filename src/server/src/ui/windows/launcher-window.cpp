@@ -443,13 +443,18 @@ bool LauncherWindow::eventFilter(QObject *obj, QEvent *event) {
   return QObject::eventFilter(obj, event);
 }
 
+void LauncherWindow::syncStateBeforeShow() {
+  if (!m_window) return;
+  m_closeHideFallbackTimer.stop();
+  applyWindowConfig();
+  tryCompaction();
+}
+
 void LauncherWindow::handleVisibilityChanged(bool visible) {
   if (!m_window) return;
 
   if (visible) {
-    m_closeHideFallbackTimer.stop();
-    applyWindowConfig();
-    tryCompaction();
+    syncStateBeforeShow();
     // On macOS the QML window has already made itself visible, and show() would also reset the window
     // state: AppKit reports the fixed-size panel as zoomed, so Qt would animate an un-zoom that blocks
     // for ~40 ms and can move the window.
@@ -478,6 +483,7 @@ void LauncherWindow::handleVisibilityChanged(bool visible) {
       m_closeHideFallbackTimer.stop();
       m_window->hide();
       updateWindowTitle();
+      tryCompaction();
     }
   }
 }
@@ -487,6 +493,7 @@ void LauncherWindow::finishCloseHide() {
   if (!m_window || m_ctx.navigation->isWindowOpened()) return;
   if (m_window->isVisible()) m_window->hide();
   updateWindowTitle();
+  tryCompaction();
 }
 
 void LauncherWindow::loadRoot() {
