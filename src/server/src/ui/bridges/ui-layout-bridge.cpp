@@ -586,7 +586,7 @@ qreal UiLayoutBridge::bangPopShadowGlowAlpha() const {
   return std::clamp<qreal>(uiCfg().animations.bangPop.shadowGlowAlpha, 0.0, 1.0);
 }
 int UiLayoutBridge::bangPopOuterSplashSpread() const {
-  return std::clamp(uiCfg().animations.bangPop.outerSplashSpread, 0, 96);
+  return std::clamp(uiCfg().animations.bangPop.outerSplashSpread, 0, 128);
 }
 int UiLayoutBridge::bangPopDecayDurationMs() const {
   return scaledDurationMs(uiCfg().animations.bangPop.enabled, uiCfg().animations.bangPop.decayDurationMs);

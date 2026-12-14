@@ -158,6 +158,7 @@ public:
   Q_INVOKABLE QColor resolveIconAccent(const QString &sourceUrl) const;
   Q_INVOKABLE void retainViewHost(QObject *host);
   Q_INVOKABLE void releaseViewHost(QObject *host);
+  Q_INVOKABLE void finishCloseHide();
 
 signals:
   void compactedChanged();
@@ -287,6 +288,7 @@ private:
   bool m_hasCompleter = false;
   bool m_commandHeld = false;
   QTimer m_commandHoldTimer;
+  QTimer m_closeHideFallbackTimer;
   QElapsedTimer m_bangPopCooldown;
   QString m_lastBangKind;
   mutable QHash<QString, QColor> m_accentCache;

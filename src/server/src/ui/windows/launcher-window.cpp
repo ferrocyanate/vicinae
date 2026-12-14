@@ -53,6 +53,7 @@
 #include <QScreen>
 #include <QWindow>
 #include <QKeyEvent>
+#include <cmath>
 #include <utility>
 #include <qcoreevent.h>
 #include <qlogging.h>
@@ -109,6 +110,8 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
   m_commandHoldTimer.setSingleShot(true);
   m_commandHoldTimer.setInterval(COMMAND_HOLD_DELAY);
   connect(&m_commandHoldTimer, &QTimer::timeout, this, [this]() { setCommandHeld(true); });
+  m_closeHideFallbackTimer.setSingleShot(true);
+  connect(&m_closeHideFallbackTimer, &QTimer::timeout, this, &LauncherWindow::finishCloseHide);
   connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *focus) {
     if (focus != m_window) setCommandHeld(false);
   });
@@ -443,6 +446,7 @@ void LauncherWindow::handleVisibilityChanged(bool visible) {
   if (!m_window) return;
 
   if (visible) {
+    m_closeHideFallbackTimer.stop();
     applyWindowConfig();
     tryCompaction();
     // On macOS the QML window has already made itself visible, and show() would also reset the window
@@ -462,9 +466,26 @@ void LauncherWindow::handleVisibilityChanged(bool visible) {
     setCommandHeld(false);
     LauncherWindowPlatform::suppressHeldKeyReleases();
     if (m_dragOverlayVisible) endWindowDrag();
-    m_window->hide();
-    updateWindowTitle();
+    const auto &animCfg = m_ctx.services->config()->value().launcherWindow.layout.animations;
+    const float speedScale = std::clamp(animCfg.speedScale, 0.05F, 5.0F);
+    const int closeDurMs = (animCfg.enabled && animCfg.closePop.enabled && animCfg.closePop.durationMs > 0)
+                               ? std::max(0, static_cast<int>(std::lround(animCfg.closePop.durationMs * speedScale)))
+                               : 0;
+    if (m_window->isVisible() && closeDurMs > 0) {
+      m_closeHideFallbackTimer.start(closeDurMs + 50);
+    } else {
+      m_closeHideFallbackTimer.stop();
+      m_window->hide();
+      updateWindowTitle();
+    }
   }
+}
+
+void LauncherWindow::finishCloseHide() {
+  m_closeHideFallbackTimer.stop();
+  if (!m_window || m_ctx.navigation->isWindowOpened()) return;
+  if (m_window->isVisible()) m_window->hide();
+  updateWindowTitle();
 }
 
 void LauncherWindow::loadRoot() {
@@ -524,6 +545,7 @@ void LauncherWindow::loadRoot() {
 bool LauncherWindow::foregroundLent() { return LauncherWindowPlatform::foregroundLent(); }
 
 void LauncherWindow::unloadRoot() {
+  m_closeHideFallbackTimer.stop();
   if (m_dragOverlayVisible) endWindowDrag();
   m_ctx.navigation->setWindow(nullptr);
   m_window = nullptr;
@@ -1100,9 +1122,9 @@ QColor LauncherWindow::resolveAccentColor(const ImageURL &url) const {
   QColor extracted;
   if (const auto frame = ImageRendering::cachedFrame(url)) {
     extracted = ImageAccent::extractDominantAccent(*frame, darkTheme);
+    if (m_accentCache.size() >= 128) m_accentCache.clear();
+    m_accentCache.insert(key, extracted);
   }
-  if (m_accentCache.size() >= 128) m_accentCache.clear();
-  m_accentCache.insert(key, extracted);
   return extracted;
 }
 
@@ -1120,5 +1142,17 @@ void LauncherWindow::triggerBangPop(const QString &kind, const ImageURL &icon, b
 
   QColor resolved = overrideColor;
   if (!resolved.isValid() && animCfg.bangPop.autoIconColor) { resolved = resolveAccentColor(icon); }
-  emit bangPopRequested(kind, resolved, errorShake);
+  if (!resolved.isValid() && !animCfg.bangPop.fallbackColor.empty()) {
+    const QColor cfgFallback(QString::fromStdString(animCfg.bangPop.fallbackColor));
+    if (cfgFallback.isValid()) resolved = cfgFallback;
+  }
+  if (!resolved.isValid()) {
+    const auto &theme = ThemeService::instance().theme();
+    resolved = theme.resolve(SemanticColor::Accent);
+    if (!resolved.isValid() || resolved.hsvSaturation() < 25) {
+      const QColor themeBlue = theme.resolve(SemanticColor::Blue);
+      if (themeBlue.isValid() && themeBlue.hsvSaturation() >= 25) resolved = themeBlue;
+    }
+  }
+  emit bangPopRequested(kind, resolved.isValid() ? resolved : QColor(0, 0, 0, 0), errorShake);
 }

@@ -84,6 +84,7 @@ LauncherWindowBase {
     property real _openOpacity: 1.0
     property real _bangScale: 1.0
     property real _bangGlow: 0.0
+    property real _bangWave: 1.0
     property real _shakeX: 0
     property color _bangColor: Theme.accent
     property bool _expandMorphArmed: false
@@ -184,10 +185,7 @@ LauncherWindowBase {
             if (!root._closingHidePending)
                 return;
             root._closingHidePending = false;
-            root.visible = false;
-            root._openScale = 1.0;
-            root._openY = 0;
-            root._openOpacity = 1.0;
+            Launcher.finishCloseHide();
         }
         NumberAnimation {
             target: root
@@ -257,6 +255,16 @@ LauncherWindowBase {
         }
     }
 
+    NumberAnimation {
+        id: bangWaveAnim
+        target: root
+        property: "_bangWave"
+        from: 0.0
+        to: 1.0
+        duration: Math.max(180, Config.ui.bangPopDecayDurationMs)
+        easing.type: Easing.OutCubic
+    }
+
     SequentialAnimation {
         id: bangShakeAnim
         NumberAnimation { target: root; property: "_shakeX"; to: -6; duration: 36; easing.type: Easing.OutQuad }
@@ -311,18 +319,21 @@ LauncherWindowBase {
             color: root.csdShadowColor
         }
 
-        // Arc-style chromatic splash radiating strictly outside the window border into shadowPadding.
+        // Zen zen-urlbar-searchmode expanding outer wave: analytic SDF blur animates outward from 20px with zero texture reallocation.
         RectangularShadow {
             id: outerBangHalo
-            visible: root._bangGlow > 0.01 && Config.ui.bangPopShadowGlowAlpha > 0.001 && Config.ui.bangPopOuterSplashSpread > 0
+            readonly property real startBlur: Math.min(20, Math.max(12, Config.ui.bangPopOuterSplashSpread * 0.28))
+            readonly property real endBlur: Math.max(outerBangHalo.startBlur + 8, Config.ui.bangPopOuterSplashSpread * 0.88)
+            visible: bangWaveAnim.running && root._bangWave < 0.995 && Config.ui.bangPopShadowGlowAlpha > 0.001 && Config.ui.bangPopOuterSplashSpread > 0
             x: root.shadowPadding
             y: root.shadowPadding
             width: root._w
             height: Math.round(root.morphContentH)
             radius: root.cornerRadius
-            spread: Math.round(Config.ui.bangPopOuterSplashSpread * 0.16 * root._bangGlow)
-            blur: Math.max(12, Math.round(Config.ui.bangPopOuterSplashSpread * (0.34 + 0.34 * root._bangGlow)))
-            color: Config.withAlpha(root._bangColor, Math.min(1.0, root._bangGlow * Config.ui.bangPopShadowGlowAlpha))
+            spread: 0
+            blur: outerBangHalo.startBlur + (outerBangHalo.endBlur - outerBangHalo.startBlur) * root._bangWave
+            color: root.blendColor(root._bangColor, Theme.foreground, 0.20)
+            opacity: (1.0 - root._bangWave) * Config.ui.bangPopShadowGlowAlpha
         }
 
         layer.enabled: root.shadowEnabled && !root.nativeChrome && root.visible
@@ -361,57 +372,48 @@ LauncherWindowBase {
             color: root.appearance.windowBackground
         }
 
-        // Feathered Arc chromatic splash halo kept strictly behind content and dual borders.
-        Item {
-            id: bangSplashClipper
+        // Subtle wide Arc / Zen chromatic wash following rounded corners with preserved-RGB zero alpha edge.
+        Shape {
+            id: bangSplashShape
+            readonly property real splashW: Math.max(2, root._w - 2 * root.appearance.contentInset)
+            readonly property real splashH: Math.max(2, Math.round(root.morphContentH) - 2 * root.appearance.contentInset)
+            readonly property real r: Math.max(1, Math.min(Math.max(0, root.cornerRadius - root.appearance.contentInset), splashW * 0.5, splashH * 0.5))
+            readonly property real washReach: Math.max(splashW * 0.85, splashH * 0.95)
             x: root.appearance.contentInset
             y: root.appearance.contentInset
-            width: Math.max(2, root._w - 2 * root.appearance.contentInset)
-            height: Math.max(2, Math.round(root.morphContentH) - 2 * root.appearance.contentInset)
+            width: splashW
+            height: splashH
             visible: root._bangGlow > 0.01 && Config.ui.bangPopSplashAlpha > 0.001
             opacity: root._bangGlow * Config.ui.bangPopSplashAlpha
-            clip: true
 
-            Shape {
-                id: bangSplashShape
-                readonly property real haloW: Math.max(2, bangSplashClipper.width)
-                readonly property real haloH: Math.max(2, Math.min(bangSplashClipper.height, Math.round(root.appearance.searchBarHeight * 2.4)))
-                x: 0
-                y: 0
-                width: haloH
-                height: haloH
-                visible: bangSplashClipper.visible
-                transform: Scale {
-                    origin.x: 0
-                    origin.y: 0
-                    xScale: bangSplashShape.haloW / bangSplashShape.haloH
-                    yScale: 1
+            ShapePath {
+                strokeWidth: -1
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: bangSplashShape.splashW * 0.35
+                    centerY: bangSplashShape.splashH * 0.32
+                    centerRadius: bangSplashShape.washReach
+                    focalX: bangSplashShape.splashW * 0.12
+                    focalY: Math.min(bangSplashShape.splashH * 0.45, root.appearance.searchBarHeight * 0.5)
+                    focalRadius: 0
+
+                    GradientStop { position: 0.0; color: Config.withAlpha(root._bangColor, 1.0) }
+                    GradientStop { position: 0.32; color: Config.withAlpha(root._bangColor, 0.58) }
+                    GradientStop { position: 0.65; color: Config.withAlpha(root._bangColor, 0.22) }
+                    GradientStop { position: 0.88; color: Config.withAlpha(root._bangColor, 0.06) }
+                    GradientStop { position: 1.0; color: Config.withAlpha(root._bangColor, 0.0) }
                 }
 
-                ShapePath {
-                    strokeWidth: -1
-                    strokeColor: "transparent"
-                    fillGradient: RadialGradient {
-                        centerX: bangSplashShape.haloH * 0.5
-                        centerY: bangSplashShape.haloH * 0.5
-                        centerRadius: bangSplashShape.haloH * 0.5
-                        focalX: bangSplashShape.haloH * 0.22
-                        focalY: Math.min(bangSplashShape.haloH * 0.5, root.appearance.searchBarHeight * 0.45)
-                        focalRadius: 0
-
-                        GradientStop { position: 0.0; color: root._bangColor }
-                        GradientStop { position: 0.36; color: Config.withAlpha(root._bangColor, 0.55) }
-                        GradientStop { position: 0.70; color: Config.withAlpha(root._bangColor, 0.14) }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-
-                    startX: 0
-                    startY: 0
-                    PathLine { x: bangSplashShape.haloH; y: 0 }
-                    PathLine { x: bangSplashShape.haloH; y: bangSplashShape.haloH }
-                    PathLine { x: 0; y: bangSplashShape.haloH }
-                    PathLine { x: 0; y: 0 }
-                }
+                startX: bangSplashShape.r
+                startY: 0
+                PathLine { x: bangSplashShape.splashW - bangSplashShape.r; y: 0 }
+                PathArc { x: bangSplashShape.splashW; y: bangSplashShape.r; radiusX: bangSplashShape.r; radiusY: bangSplashShape.r }
+                PathLine { x: bangSplashShape.splashW; y: bangSplashShape.splashH - bangSplashShape.r }
+                PathArc { x: bangSplashShape.splashW - bangSplashShape.r; y: bangSplashShape.splashH; radiusX: bangSplashShape.r; radiusY: bangSplashShape.r }
+                PathLine { x: bangSplashShape.r; y: bangSplashShape.splashH }
+                PathArc { x: 0; y: bangSplashShape.splashH - bangSplashShape.r; radiusX: bangSplashShape.r; radiusY: bangSplashShape.r }
+                PathLine { x: 0; y: bangSplashShape.r }
+                PathArc { x: bangSplashShape.r; y: 0; radiusX: bangSplashShape.r; radiusY: bangSplashShape.r }
             }
         }
 
@@ -859,9 +861,10 @@ LauncherWindowBase {
         function onBangPopRequested(kind, accentColor, errorShake) {
             if (!Config.ui.bangPopEnabled || !root.visible)
                 return;
-            const resolved = accentColor.a > 0.01 ? accentColor : (Config.ui.hasBangPopFallbackColor ? Config.ui.bangPopFallbackColor : Theme.accent);
-            root._bangColor = resolved;
+            const resolved = (accentColor.valid && accentColor.a > 0.01) ? accentColor : (Config.ui.hasBangPopFallbackColor ? Config.ui.bangPopFallbackColor : Theme.accent);
+            root._bangColor = Config.withAlpha(resolved, 1.0);
             bangGlowAnim.restart();
+            bangWaveAnim.restart();
             if (errorShake) {
                 bangScaleAnim.stop();
                 root._bangScale = 1.0;
@@ -914,6 +917,7 @@ LauncherWindowBase {
         target: Launcher.nav
         function onWindowVisiblityChanged(visible) {
             if (visible) {
+                const wasClosing = root._closingHidePending;
                 root._closingHidePending = false;
                 closePopAnim.stop();
                 root._expandMorphArmed = false;
@@ -923,9 +927,11 @@ LauncherWindowBase {
                     Launcher.positionOnCursorScreen();
                 if (Config.ui.openPopEnabled) {
                     openPopAnim.stop();
-                    root._openScale = Config.ui.openPopStartScale;
-                    root._openY = Config.ui.openPopOffsetY;
-                    root._openOpacity = Config.ui.openPopStartOpacity;
+                    if (!wasClosing) {
+                        root._openScale = Config.ui.openPopStartScale;
+                        root._openY = Config.ui.openPopOffsetY;
+                        root._openOpacity = Config.ui.openPopStartOpacity;
+                    }
                 } else {
                     root._openScale = 1.0;
                     root._openY = 0;
@@ -945,9 +951,11 @@ LauncherWindowBase {
                 compactMorphAnim.stop();
                 bangScaleAnim.stop();
                 bangGlowAnim.stop();
+                bangWaveAnim.stop();
                 bangShakeAnim.stop();
                 root._bangScale = 1.0;
                 root._bangGlow = 0.0;
+                root._bangWave = 1.0;
                 root._shakeX = 0;
                 if (root.visible && Config.ui.closePopEnabled) {
                     root._closingHidePending = true;
@@ -955,12 +963,23 @@ LauncherWindowBase {
                 } else {
                     closePopAnim.stop();
                     root._closingHidePending = false;
+                    Launcher.finishCloseHide();
                     root._openScale = 1.0;
                     root._openY = 0;
                     root._openOpacity = 1.0;
-                    root.visible = false;
                 }
             }
+        }
+    }
+
+    onVisibleChanged: {
+        if (!visible) {
+            root._closingHidePending = false;
+            bangWaveAnim.stop();
+            root._bangWave = 1.0;
+            root._openScale = 1.0;
+            root._openY = 0;
+            root._openOpacity = 1.0;
         }
     }
 
