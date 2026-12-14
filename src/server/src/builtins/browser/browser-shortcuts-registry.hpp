@@ -129,6 +129,7 @@ enum class BrowserShortcutId : uint8_t {
   BookmarksOpenPopup,
   BookmarksToggleDetail,
   BookmarksEdit,
+  BookmarksMove,
   BookmarksCopyUrl,
   BookmarksCopyRawUrl,
   BookmarksCopyMarkdown,

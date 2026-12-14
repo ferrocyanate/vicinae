@@ -4,6 +4,8 @@
 #include "../src/builtins/browser/browser-shortcuts-registry.hpp"
 #include "../src/config/ui-layout-config.hpp"
 #include "../src/ui/image/accent-extractor.hpp"
+#include "../src/favicon/google-placeholder.hpp"
+#include <QBuffer>
 #include "../src/services/browser-extension/browser-preferences.hpp"
 #include "../src/services/browser-extension/url-utils.hpp"
 #include "../src/services/browser-extension/local-state-store.hpp"
@@ -170,6 +172,8 @@ TEST_CASE("BrowserShortcutsRegistry has zero default conflicts and persists over
           Keyboard::Shortcut(Qt::Key_Return, Qt::ControlModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksOpenCurrentTab) ==
           Keyboard::Shortcut(Qt::Key_Return, Qt::ShiftModifier));
+    CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksMove) ==
+          Keyboard::Shortcut(Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::BookmarksParentFolder) ==
           Keyboard::Shortcut(Qt::Key_Space, Qt::ShiftModifier));
     CHECK(reg.defaultShortcutFor(BrowserShortcutId::HistoryOpenCurrentTab) ==
@@ -543,4 +547,44 @@ TEST_CASE("ImageAccent extracts saturated brand colors while skipping grayscale"
     }
   }
   CHECK_FALSE(ImageAccent::extractDominantAccent(monoIcon, true).isValid());
+}
+
+TEST_CASE("Google placeholder favicon detector rejects default 16x16 globe and reloaded copies",
+          "[favicon]") {
+  // Exact 726-byte 16x16 default globe PNG served by Google /s2/favicons when no icon exists.
+  const QByteArray globePng = QByteArray::fromBase64(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAAsSAAALEgHS3X78AAACiElEQVQ4EaVTzU8TURCf2"
+      "tJuS7tQtlRb6UKBIkQwkRRSEzkQgyEc6lkOKgcOph78Y+CgjXjDs2i44FXY9AMTlQRUELZapVlouy3d7kKtb0Zr0MSLTvL2"
+      "zb75eL838xtTvV6H/xELBptMJojeXLCXyobnyog4YhzXYvmCFi6qVSfaeRdXdrfaU1areV5KykmX06rcvzumjY/1ggkR3Jh"
+      "+bNf1mr8v1D5bLuvR3qDgFbvbBJYIrE1mCIoCrKxsHuzK+Rzvsi29+6DEbTZz9unijEYI8ObBgXOzlcrx9OAlXyDYKUCzw"
+      "wrDQx1wVDGg089Dt+gR3mxmhcUnaWeoxwMbm/vzDFzmDEKMMNhquRqduT1KwXiGt0vre6iSeAUHNDE0d26NBtAXY9BACQy"
+      "jFusKuL2Ry+IPb/Y9ZglwuVscdHaknUChqLF/O4jn3V5dP4mhgRJgwSYm+gV0Oi3XrvYB30yvhGa7BS70eGFHPoTJyQHhM"
+      "K+F0ZesRVVznvXw5Ixv7/C10moEo6OZXbWvlFAF9FVZDOqEABUMRIkMd8GnLwVWg9/RkJF9sA4oDfYQAuzzjqzwvnaRUFx"
+      "n/X2ZlmGLXAE7AL52B4xHgqAUqrC1nSNuoJkQtLkdqReszz/9aRvq90NOKdOS1nch8TpL555WDp49f3uAMXhACRjD5j4yk"
+      "uCtf5PP7Fm1b0DIsl/VHGezzP1KwOiZQobFF9YyjSRYQETRENSlVzI8iK9mWlzckpSSCQHVALmN9Az1euDho9Xo8vKGd2r"
+      "qooA8yBcrwHgCqYR0kMkWci08t/R+W4ljDCanWTg9TJGwGNaNk3vYZ7VUdeKsYJGFNkfSzjXNrSX20s4/h6kB81/271ghG"
+      "17l+rPTAAAAAElFTkSuQmCC");
+  REQUIRE(globePng.size() == 726);
+  CHECK(vicinae::favicon::isGooglePlaceholderPng(globePng));
+
+  const QImage decoded = QImage::fromData(globePng, "PNG");
+  REQUIRE_FALSE(decoded.isNull());
+  CHECK(vicinae::favicon::isGooglePlaceholderImage(decoded));
+
+  // Verify round-tripping through QImage PNG save/load (as FaviconService::store does) still matches.
+  QByteArray reencoded;
+  QBuffer buf(&reencoded);
+  REQUIRE(buf.open(QIODevice::WriteOnly));
+  REQUIRE(decoded.save(&buf, "PNG"));
+  const QImage reloaded = QImage::fromData(reencoded, "PNG");
+  REQUIRE_FALSE(reloaded.isNull());
+  CHECK(vicinae::favicon::isGooglePlaceholderImage(reloaded));
+
+  // Real 16x16 or larger icons and null images must not be treated as placeholders.
+  QImage real16(16, 16, QImage::Format_ARGB32);
+  real16.fill(QColor(0x25, 0x63, 0xEB));
+  CHECK_FALSE(vicinae::favicon::isGooglePlaceholderImage(real16));
+  CHECK_FALSE(vicinae::favicon::isGooglePlaceholderImage(QImage(32, 32, QImage::Format_ARGB32)));
+  CHECK_FALSE(vicinae::favicon::isGooglePlaceholderImage(QImage{}));
+  CHECK_FALSE(vicinae::favicon::isGooglePlaceholderPng("not-a-placeholder"));
 }

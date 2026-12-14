@@ -1,4 +1,5 @@
 #include "favicon/google-favicon-request.hpp"
+#include "favicon/google-placeholder.hpp"
 #include <qstringview.h>
 
 void GoogleFaviconRequester::loadingFailed() {
@@ -16,7 +17,7 @@ void GoogleFaviconRequester::loadingFailed() {
 }
 
 void GoogleFaviconRequester::imageLoaded(const QByteArray &data) {
-  if (data.isEmpty()) {
+  if (data.isEmpty() || vicinae::favicon::isGooglePlaceholderPng(data)) {
     loadingFailed();
     return;
   }

@@ -1,11 +1,14 @@
 #include "favicon/favicon-service.hpp"
 #include "favicon/dummy-favicon-request.hpp"
 #include "favicon/google-favicon-request.hpp"
+#include "favicon/google-placeholder.hpp"
 #include "favicon/twenty-favicon-request.hpp"
+#include <QFile>
 #include <QPromise>
 #include <QtConcurrent/QtConcurrent>
 #include <memory>
 #include <qlogging.h>
+#include <utility>
 
 static const std::vector<FaviconService::FaviconServiceData> faviconProviders = {
     {.id = "google",
@@ -55,9 +58,24 @@ QFuture<FaviconService::FaviconResponse> FaviconService::makeRequest(const QStri
 
   if (!inserted) return future;
 
-  QtConcurrent::run([path = _dataDir.filePath(domain)]() {
-    return QImage(path);
-  }).then(this, [this, domain, parent](QImage image) {
+  QtConcurrent::run([path = _dataDir.filePath(domain)]() -> std::pair<QImage, bool> {
+    QImage image(path);
+    if (!image.isNull() && vicinae::favicon::isGooglePlaceholderImage(image)) {
+      QFile::remove(path);
+      return {{}, true};
+    }
+    return {std::move(image), false};
+  }).then(this, [this, domain, parent](std::pair<QImage, bool> loaded) {
+    auto &[image, removedPlaceholder] = loaded;
+    if (removedPlaceholder) {
+      _ioPool.start([this, domain]() {
+        auto stmt = _db.prepare("DELETE FROM favicon WHERE id = :domain;");
+        stmt.bind(":domain", domain);
+        if (!stmt.exec()) {
+          qWarning() << "Favicon DB: failed to delete placeholder favicon:" << stmt.lastError().c_str();
+        }
+      });
+    }
     if (image.isNull()) {
       fetch(domain, parent);
       return;
@@ -102,11 +120,17 @@ void FaviconService::fetch(const QString &domain, QObject *parent) {
   connect(requester, &AbstractFaviconRequest::finished, this,
           [this, requester, domain](const QByteArray &data) {
             requester->deleteLater();
-            QtConcurrent::run([data]() {
-              return QImage::fromData(data);
-            }).then(this, [this, domain](QImage image) {
+            QtConcurrent::run([data]() -> std::pair<QImage, bool> {
+              QImage image = QImage::fromData(data);
+              if (!image.isNull() && vicinae::favicon::isGooglePlaceholderImage(image)) {
+                return {{}, true};
+              }
+              return {std::move(image), false};
+            }).then(this, [this, domain](std::pair<QImage, bool> decoded) {
+              auto &[image, isPlaceholder] = decoded;
               if (image.isNull()) {
-                resolve(domain, std::unexpected("Invalid favicon data"));
+                resolve(domain, std::unexpected(isPlaceholder ? QStringLiteral("Placeholder favicon rejected")
+                                                              : QStringLiteral("Invalid favicon data")));
                 return;
               }
               store(domain, image);

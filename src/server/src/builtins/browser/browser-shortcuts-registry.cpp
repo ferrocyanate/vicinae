@@ -180,6 +180,8 @@ const std::array<BrowserShortcutDef, BrowserShortcutsRegistry::kCount> &defsTabl
        PM::BookmarksItem, BuiltinIcon::AppWindowSidebarRight, key(Qt::Key_I, Qt::ControlModifier)},
       {Id::BookmarksEdit, "bookmarks.edit", "Edit Bookmark...", G::Bookmarks, PM::BookmarksItem,
        BuiltinIcon::Pencil, key(Qt::Key_E, Qt::ControlModifier)},
+      {Id::BookmarksMove, "bookmarks.move", "Move to Folder...", G::Bookmarks, PM::Bookmarks,
+       BuiltinIcon::Folder, key(Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier)},
       {Id::BookmarksCopyUrl, "bookmarks.copy_url", "Copy Clean URL", G::Bookmarks, PM::BookmarksItem,
        BuiltinIcon::CopyClipboard, key(Qt::Key_C, Qt::ShiftModifier)},
       {Id::BookmarksCopyRawUrl, "bookmarks.copy_raw_url", "Copy Raw URL", G::Bookmarks, PM::BookmarksItem,

@@ -16,6 +16,9 @@
 #include <QDateTime>
 #include <QLocale>
 #include <QUrl>
+#include <algorithm>
+#include <ranges>
+#include <string_view>
 
 namespace {
 
@@ -135,6 +138,109 @@ void applyParentShortcut(AbstractAction *action, const vicinae::browser_ui::Brow
   }
   reg->apply(action, SId::BookmarksParentFolder);
 }
+
+class MoveBookmarkToFolderAction : public ListSubmenuAction {
+public:
+  explicit MoveBookmarkToFolderAction(BrowserBookmark bookmark)
+      : ListSubmenuAction(QCoreApplication::translate("BrowserBookmarks", "Move to Folder..."),
+                          BuiltinIcon::Folder),
+        m_bookmark(std::move(bookmark)) {}
+
+  void onOpen(ApplicationContext *ctx) override {
+    if (ctx && ctx->services && ctx->services->browserExtension()) {
+      ctx->services->browserExtension()->fetchBookmarks();
+    }
+  }
+
+  std::unique_ptr<ActionPanelState> buildState(ApplicationContext *ctx) const override {
+    auto panel = std::make_unique<ListActionPanelState>();
+    auto *section = panel->createSection();
+
+    const auto *service = ctx && ctx->services ? ctx->services->browserExtension() : nullptr;
+    if (!service) return panel;
+
+    const auto &all = service->bookmarks();
+    std::unordered_map<std::string_view, const BrowserBookmark *> folderById;
+    for (const auto &bm : all) {
+      if (bm.browserId == m_bookmark.browserId && bm.isFolderNode()) {
+        folderById.emplace(bm.id, &bm);
+      }
+    }
+
+    const auto isSelfOrDescendant = [&](const BrowserBookmark &candidate) {
+      if (!m_bookmark.isFolderNode()) return false;
+      const BrowserBookmark *cur = &candidate;
+      for (int depth = 0; cur && depth < 64; ++depth) {
+        if (cur->id == m_bookmark.id) return true;
+        if (!cur->parentId) break;
+        const auto it = folderById.find(*cur->parentId);
+        cur = it != folderById.end() ? it->second : nullptr;
+      }
+      return false;
+    };
+
+    struct TargetFolder {
+      std::string id;
+      QString label;
+    };
+    std::vector<TargetFolder> targets;
+    for (const auto &bm : all) {
+      if (bm.browserId != m_bookmark.browserId || !bm.isFolderNode()) continue;
+      if (m_bookmark.parentId && bm.id == *m_bookmark.parentId) continue;
+      if (isSelfOrDescendant(bm)) continue;
+
+      const QString title = QString::fromStdString(bm.title.empty() ? bm.id : bm.title);
+      const QString parentPath = bm.folderPath();
+      const QString fullPath =
+          parentPath.isEmpty() ? title : QStringLiteral("%1 / %2").arg(parentPath, title);
+      targets.push_back({bm.id, fullPath});
+    }
+
+    std::ranges::sort(targets, [](const TargetFolder &a, const TargetFolder &b) {
+      const int cmp = QString::compare(a.label, b.label, Qt::CaseInsensitive);
+      return cmp != 0 ? cmp < 0 : a.id < b.id;
+    });
+
+    if (targets.empty()) {
+      section->addAction(new StaticAction(
+          QCoreApplication::translate("BrowserBookmarks", "No other folders available"),
+          BuiltinIcon::Folder, []() {}));
+      return panel;
+    }
+
+    const std::string browserId = m_bookmark.browserId;
+    const std::string bookmarkId = m_bookmark.id;
+    const bool isFolder = m_bookmark.isFolderNode();
+    for (const auto &target : targets) {
+      auto *act = new StaticAction(
+          target.label, BuiltinIcon::Folder,
+          [browserId, bookmarkId, targetId = target.id, targetLabel = target.label, isFolder](
+              ApplicationContext *actionCtx) {
+            const auto toast = actionCtx->services->toastService();
+            actionCtx->services->browserExtension()
+                ->moveBookmark(browserId, bookmarkId, targetId)
+                .then(toast, [toast, targetLabel, isFolder](const std::expected<void, std::string> &res) {
+                  if (!res) {
+                    toast->failure(
+                        QCoreApplication::translate("BrowserBookmarks", "Failed to move %1: %2")
+                            .arg(isFolder ? QCoreApplication::translate("BrowserBookmarks", "folder")
+                                          : QCoreApplication::translate("BrowserBookmarks", "bookmark"),
+                                 QString::fromStdString(res.error())));
+                    return;
+                  }
+                  toast->success(
+                      QCoreApplication::translate("BrowserBookmarks", "Moved to \"%1\"").arg(targetLabel));
+                });
+          });
+      section->addAction(act);
+    }
+
+    return panel;
+  }
+
+private:
+  BrowserBookmark m_bookmark;
+};
 
 } // namespace
 
@@ -256,6 +362,13 @@ BrowserBookmarksSection::buildActionPanel(const BrowserBookmark &bookmark) const
                                    });
     reg->apply(newSub, SId::BookmarksNewSubfolder);
     section->addAction(newSub);
+
+    if (!bookmark.folder.empty() && bookmark.parentId && !bookmark.parentId->empty() &&
+        *bookmark.parentId != "0") {
+      auto *move = new MoveBookmarkToFolderAction(bookmark);
+      reg->apply(move, SId::BookmarksMove);
+      section->addAction(move);
+    }
   } else {
     const QString rawUrl = QString::fromStdString(bookmark.url);
     const QString cleanUrl = QString::fromStdString(vicinae::browser::stripTrackingParams(bookmark.url));
@@ -319,6 +432,10 @@ BrowserBookmarksSection::buildActionPanel(const BrowserBookmark &bookmark) const
         });
     reg->apply(newBm, SId::BookmarksNewBookmark);
     section->addAction(newBm);
+
+    auto *move = new MoveBookmarkToFolderAction(bookmark);
+    reg->apply(move, SId::BookmarksMove);
+    section->addAction(move);
 
     auto copyClean = new CopyToClipboardAction(Clipboard::Text(cleanUrl), tr("Copy Clean URL"));
     reg->apply(copyClean, SId::BookmarksCopyUrl);
