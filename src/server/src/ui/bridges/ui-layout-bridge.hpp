@@ -342,6 +342,8 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(bool bangPopAutoIconColor READ bangPopAutoIconColor NOTIFY changed)
   Q_PROPERTY(bool hasBangPopFallbackColor READ hasBangPopFallbackColor NOTIFY changed)
   Q_PROPERTY(QColor bangPopFallbackColor READ bangPopFallbackColor NOTIFY changed)
+  Q_PROPERTY(QString bangPopSplashOrigin READ bangPopSplashOrigin NOTIFY changed)
+  Q_PROPERTY(qreal bangPopSplashSpread READ bangPopSplashSpread NOTIFY changed)
 
   Q_PROPERTY(bool pageTransitionEnabled READ pageTransitionEnabled NOTIFY changed)
   Q_PROPERTY(int pageTransitionDurationMs READ pageTransitionDurationMs NOTIFY changed)
@@ -682,6 +684,8 @@ public:
   bool bangPopAutoIconColor() const;
   bool hasBangPopFallbackColor() const;
   QColor bangPopFallbackColor() const;
+  QString bangPopSplashOrigin() const;
+  qreal bangPopSplashSpread() const;
 
   bool pageTransitionEnabled() const;
   int pageTransitionDurationMs() const;

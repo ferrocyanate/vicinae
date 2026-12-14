@@ -372,13 +372,16 @@ LauncherWindowBase {
             color: root.appearance.windowBackground
         }
 
-        // Subtle wide Arc / Zen chromatic wash following rounded corners with preserved-RGB zero alpha edge.
+        // Inner chromatic wash: centered evenly across the panel by default ("center" | "top" | "zen").
         Shape {
             id: bangSplashShape
             readonly property real splashW: Math.max(2, root._w - 2 * root.appearance.contentInset)
             readonly property real splashH: Math.max(2, Math.round(root.morphContentH) - 2 * root.appearance.contentInset)
             readonly property real r: Math.max(1, Math.min(Math.max(0, root.cornerRadius - root.appearance.contentInset), splashW * 0.5, splashH * 0.5))
-            readonly property real washReach: Math.max(splashW * 0.85, splashH * 0.95)
+            readonly property bool zenOrigin: Config.ui.bangPopSplashOrigin === "zen"
+            readonly property bool topOrigin: Config.ui.bangPopSplashOrigin === "top"
+            readonly property real spreadScale: Config.ui.bangPopSplashSpread
+            readonly property real washReach: zenOrigin ? Math.max(splashW * 0.85, splashH * 0.95) * (spreadScale / 1.15) : Math.hypot(splashW * 0.5, splashH * 0.5) * spreadScale
             x: root.appearance.contentInset
             y: root.appearance.contentInset
             width: splashW
@@ -390,17 +393,17 @@ LauncherWindowBase {
                 strokeWidth: -1
                 strokeColor: "transparent"
                 fillGradient: RadialGradient {
-                    centerX: bangSplashShape.splashW * 0.35
-                    centerY: bangSplashShape.splashH * 0.32
+                    centerX: bangSplashShape.zenOrigin ? bangSplashShape.splashW * 0.35 : bangSplashShape.splashW * 0.5
+                    centerY: bangSplashShape.zenOrigin ? bangSplashShape.splashH * 0.32 : (bangSplashShape.topOrigin ? Math.min(bangSplashShape.splashH * 0.45, root.appearance.searchBarHeight * 0.5) : bangSplashShape.splashH * 0.5)
                     centerRadius: bangSplashShape.washReach
-                    focalX: bangSplashShape.splashW * 0.12
-                    focalY: Math.min(bangSplashShape.splashH * 0.45, root.appearance.searchBarHeight * 0.5)
+                    focalX: bangSplashShape.zenOrigin ? bangSplashShape.splashW * 0.12 : bangSplashShape.splashW * 0.5
+                    focalY: (bangSplashShape.zenOrigin || bangSplashShape.topOrigin) ? Math.min(bangSplashShape.splashH * 0.45, root.appearance.searchBarHeight * 0.5) : bangSplashShape.splashH * 0.5
                     focalRadius: 0
 
-                    GradientStop { position: 0.0; color: Config.withAlpha(root._bangColor, 1.0) }
-                    GradientStop { position: 0.32; color: Config.withAlpha(root._bangColor, 0.58) }
-                    GradientStop { position: 0.65; color: Config.withAlpha(root._bangColor, 0.22) }
-                    GradientStop { position: 0.88; color: Config.withAlpha(root._bangColor, 0.06) }
+                    GradientStop { position: 0.0; color: Config.withAlpha(root._bangColor, bangSplashShape.zenOrigin ? 1.0 : 0.82) }
+                    GradientStop { position: 0.28; color: Config.withAlpha(root._bangColor, bangSplashShape.zenOrigin ? 0.58 : 0.68) }
+                    GradientStop { position: 0.58; color: Config.withAlpha(root._bangColor, bangSplashShape.zenOrigin ? 0.22 : 0.46) }
+                    GradientStop { position: 0.84; color: Config.withAlpha(root._bangColor, bangSplashShape.zenOrigin ? 0.06 : 0.20) }
                     GradientStop { position: 1.0; color: Config.withAlpha(root._bangColor, 0.0) }
                 }
 
@@ -856,6 +859,8 @@ LauncherWindowBase {
     Connections {
         target: Launcher
         function onCompactedChanged() {
+            if (root._closingHidePending)
+                return;
             root.syncCompactMorph(root._expandMorphArmed);
         }
         function onBangPopRequested(kind, accentColor, errorShake) {
@@ -975,6 +980,8 @@ LauncherWindowBase {
     onVisibleChanged: {
         if (!visible) {
             root._closingHidePending = false;
+            root._expandMorphArmed = false;
+            root.syncCompactMorph(false);
             bangWaveAnim.stop();
             root._bangWave = 1.0;
             root._openScale = 1.0;

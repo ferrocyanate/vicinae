@@ -598,6 +598,8 @@ struct BangPopAnimConfig {
   int decayDurationMs = 380;
   bool autoIconColor = true;
   std::string fallbackColor;
+  std::string splashOrigin = "center";
+  float splashSpread = 1.15F;
 };
 
 template <> struct Partial<BangPopAnimConfig> {
@@ -618,6 +620,8 @@ template <> struct Partial<BangPopAnimConfig> {
   std::optional<int> decayDurationMs;
   std::optional<bool> autoIconColor;
   std::optional<std::string> fallbackColor;
+  std::optional<std::string> splashOrigin;
+  std::optional<float> splashSpread;
 };
 
 struct PageTransitionAnimConfig {

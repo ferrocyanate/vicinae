@@ -390,7 +390,9 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
         "rebounce_scale": 1.022,
         "splash_alpha": 0.26,
         "outer_splash_spread": 48,
-        "fallback_color": "#ff5500"
+        "fallback_color": "#ff5500",
+        "splash_origin": "zen",
+        "splash_spread": 0.9
       },
       "page_transition": { "duration_ms": 160, "slide_distance": 24 },
       "completer_pop": { "duration_ms": 150, "start_scale": 0.9 },
@@ -475,6 +477,8 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.animations.bangPop.splashAlpha == 0.26F);
   CHECK(merged.animations.bangPop.outerSplashSpread == 48);
   CHECK(merged.animations.bangPop.fallbackColor == "#ff5500");
+  CHECK(merged.animations.bangPop.splashOrigin == "zen");
+  CHECK(merged.animations.bangPop.splashSpread == 0.9F);
   CHECK(merged.animations.bangPop.triggerOnAlias);
   CHECK(merged.animations.bangPop.triggerOnBang);
   CHECK(merged.animations.pageTransition.slideDistance == 24);

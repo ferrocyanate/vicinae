@@ -121,13 +121,14 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
     QmlEngineScope::set(&m_engine, m_hudBridge);
   }
 
+  auto *nav = ctx.navigation.get();
+  // Connect C++ visibility handling before loadRoot() so tryCompaction() updates m_compacted
+  // synchronously before QML's onWindowVisiblityChanged arms morph animations on show.
+  connect(nav, &NavigationController::windowVisiblityChanged, this, &LauncherWindow::handleVisibilityChanged);
+
   loadRoot();
 
-  auto *nav = ctx.navigation.get();
-
   m_closeOnFocusLoss = ctx.services->config()->value().closeOnFocusLoss;
-
-  connect(nav, &NavigationController::windowVisiblityChanged, this, &LauncherWindow::handleVisibilityChanged);
 
   // View lifecycle - viewPoped fires BEFORE ViewState is destroyed
   connect(nav, &NavigationController::viewPoped, this, &LauncherWindow::handleViewPoped);

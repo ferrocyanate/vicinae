@@ -73,11 +73,18 @@ bool NavigationController::hasCompleter() const {
 void NavigationController::setInstantDismiss(bool value) { m_instantDismiss = value; }
 
 void NavigationController::goBack(const GoBackOptions &opts) {
-  if (!opts.ignoreInstantDismiss && viewStackSize() == 2 && m_instantDismiss) closeWindow();
+  if (!opts.ignoreInstantDismiss && viewStackSize() == 2 && m_instantDismiss) {
+    closeWindow();
+    return;
+  }
 
   if (isRootSearch()) {
-    if (searchText().isEmpty()) closeWindow();
-    clearSearchText();
+    if (searchText().isEmpty()) {
+      closeWindow();
+    } else {
+      clearSearchText();
+    }
+    return;
   }
 
   popCurrentView();

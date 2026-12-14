@@ -595,6 +595,17 @@ bool UiLayoutBridge::bangPopAutoIconColor() const { return uiCfg().animations.ba
 bool UiLayoutBridge::hasBangPopFallbackColor() const { return parseColor(uiCfg().animations.bangPop.fallbackColor); }
 QColor UiLayoutBridge::bangPopFallbackColor() const { return resolveColor(uiCfg().animations.bangPop.fallbackColor); }
 
+QString UiLayoutBridge::bangPopSplashOrigin() const {
+  const auto &raw = uiCfg().animations.bangPop.splashOrigin;
+  if (raw == "zen" || raw == "top_left" || raw == "search") return QStringLiteral("zen");
+  if (raw == "top") return QStringLiteral("top");
+  return QStringLiteral("center");
+}
+
+qreal UiLayoutBridge::bangPopSplashSpread() const {
+  return std::clamp<qreal>(uiCfg().animations.bangPop.splashSpread, 0.35, 2.5);
+}
+
 bool UiLayoutBridge::pageTransitionEnabled() const {
   return animationsEnabled() && uiCfg().animations.pageTransition.enabled && pageTransitionDurationMs() > 0;
 }
