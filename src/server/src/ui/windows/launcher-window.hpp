@@ -159,6 +159,8 @@ public:
   Q_INVOKABLE void retainViewHost(QObject *host);
   Q_INVOKABLE void releaseViewHost(QObject *host);
   Q_INVOKABLE void syncStateBeforeShow();
+  Q_INVOKABLE void presentWindow();
+  Q_INVOKABLE void armOpenPopAfterFrame();
   Q_INVOKABLE void finishCloseHide();
 
 signals:
@@ -195,6 +197,7 @@ signals:
   void dragActiveAnchorChanged();
   void filePickingChanged();
   void rootSearchChanged();
+  void openFrameSwapped();
 
 private:
   bool eventFilter(QObject *obj, QEvent *event) override;
@@ -264,6 +267,7 @@ private:
   QString m_searchPlaceholder;
   QUrl m_searchAccessoryUrl;
   QMetaObject::Connection m_searchAccessoryConnection;
+  QMetaObject::Connection m_openFrameConnection;
   QObject *m_commandViewHost = nullptr;
 
   QString m_navigationTitle;

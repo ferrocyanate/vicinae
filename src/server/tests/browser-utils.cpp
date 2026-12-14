@@ -336,6 +336,12 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "ask_ai_spacing": 6,
       "ask_ai_offset_x": -2,
       "ask_ai_offset_y": 1,
+      "loading_bar_height": 2.0,
+      "loading_bar_glow_height": 10,
+      "loading_bar_glow_alpha": 0.5,
+      "loading_bar_duration_ms": 1100,
+      "loading_bar_beam_ratio": 0.4,
+      "loading_bar_color": "#38bdf8",
       "leading_icon": { "enabled": true, "name": "raycast", "size": 18, "offset_x": 2 }
     },
     "list": {
@@ -436,6 +442,12 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.searchBar.askAiSpacing == 6);
   CHECK(merged.searchBar.askAiOffsetX == -2);
   CHECK(merged.searchBar.askAiOffsetY == 1);
+  CHECK(merged.searchBar.loadingBarHeight == 2.0F);
+  CHECK(merged.searchBar.loadingBarGlowHeight == 10);
+  CHECK(merged.searchBar.loadingBarGlowAlpha == 0.5F);
+  CHECK(merged.searchBar.loadingBarDurationMs == 1100);
+  CHECK(merged.searchBar.loadingBarBeamRatio == 0.4F);
+  CHECK(merged.searchBar.loadingBarColor == "#38bdf8");
   CHECK(merged.searchBar.leadingIcon.enabled);
   CHECK(merged.searchBar.leadingIcon.name == "raycast");
   CHECK(merged.searchBar.leadingIcon.size == 18);

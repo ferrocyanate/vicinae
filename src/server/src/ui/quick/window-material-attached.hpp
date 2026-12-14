@@ -34,8 +34,12 @@ signals:
   void radiusChanged();
   void regionChanged();
 
+private slots:
+  void flushPendingApply();
+
 private:
   void apply();
+  void scheduleApply();
   void trackWindow(QWindow *window);
   void onWindowChanged(QQuickWindow *window);
   bool eventFilter(QObject *obj, QEvent *event) override;
@@ -50,6 +54,7 @@ private:
   bool m_hasExplicitRegion = false;
   bool m_surfaceReady = false;
   bool m_applied = false;
+  bool m_dirty = false;
 };
 
 class WindowMaterial : public QObject {

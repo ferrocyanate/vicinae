@@ -89,6 +89,16 @@ LauncherWindowBase {
     property color _bangColor: Theme.accent
     property bool _expandMorphArmed: false
     property bool _closingHidePending: false
+    property bool _openPopPending: false
+
+    function _startArmedOpenPop() {
+        if (!root._openPopPending)
+            return;
+        root._openPopPending = false;
+        openPopFallbackTimer.stop();
+        if (root.visible && Config.ui.openPopEnabled)
+            openPopAnim.restart();
+    }
 
     readonly property real _totalScale: Math.max(0.5, root._openScale * root._bangScale)
     readonly property real _targetContentH: (Config.ui.compactMorphBlurSyncLive || !compactMorphAnim.running) ? root.morphContentH : (Launcher.compacted ? root._compactH : root._h)
@@ -151,6 +161,12 @@ LauncherWindowBase {
         duration: Config.ui.compactMorphDurationMs
         easing.type: root._morphEasingType
         easing.overshoot: Config.ui.compactMorphOvershoot
+    }
+
+    Timer {
+        id: openPopFallbackTimer
+        interval: 65
+        onTriggered: root._startArmedOpenPop()
     }
 
     ParallelAnimation {
@@ -442,13 +458,10 @@ LauncherWindowBase {
                     visible: root.headerVisible
                 }
 
-                HorizontalLoadingBar {
+                Item {
                     Layout.fillWidth: true
-                    implicitHeight: Launcher.searchVisible ? Config.ui.searchBarDividerHeight : 0
-                    visible: Launcher.searchVisible && root._showingBody && Config.ui.searchBarDividerHeight > 0
-                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
-                    loading: Launcher.isLoading
-                    dividerVisible: root.appearance.searchDividerVisible
+                    implicitHeight: (Launcher.searchVisible && root.appearance.searchDividerVisible && root.headerOverlap <= 0) ? Config.ui.searchBarDividerHeight : 0
+                    visible: Launcher.searchVisible && root._showingBody && root.appearance.searchDividerVisible && root.headerOverlap <= 0 && Config.ui.searchBarDividerHeight > 0
                 }
 
                 Item {
@@ -689,6 +702,17 @@ LauncherWindowBase {
             }
         }
 
+        HorizontalLoadingBar {
+            id: searchLoadingBar
+            x: root.appearance.contentInset
+            y: root.appearance.contentInset + root.headerHeight - Math.floor(height * 0.5)
+            width: parent.width - 2 * root.appearance.contentInset
+            visible: Launcher.searchVisible && root._showingBody && !Launcher.hasOverlay && (root.appearance.searchDividerVisible || searchLoadingBar.visualActive)
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
+            loading: Launcher.isLoading
+            dividerVisible: root.appearance.searchDividerVisible
+        }
+
         SourceBlendRect {
             visible: !root.nativeChrome
             width: root._w
@@ -919,12 +943,20 @@ LauncherWindowBase {
     }
 
     Connections {
+        target: Launcher
+        function onOpenFrameSwapped() {
+            root._startArmedOpenPop();
+        }
+    }
+
+    Connections {
         target: Launcher.nav
         function onWindowVisiblityChanged(visible) {
             if (visible) {
-                Launcher.syncStateBeforeShow();
                 const wasClosing = root._closingHidePending;
                 root._closingHidePending = false;
+                root._openPopPending = false;
+                openPopFallbackTimer.stop();
                 closePopAnim.stop();
                 root._expandMorphArmed = false;
                 root.syncCompactMorph(false);
@@ -943,15 +975,22 @@ LauncherWindowBase {
                     root._openY = 0;
                     root._openOpacity = 1.0;
                 }
+                const alreadyVisible = root.visible;
+                if (Config.ui.openPopEnabled && !wasClosing && !alreadyVisible) {
+                    root._openPopPending = true;
+                    Launcher.armOpenPopAfterFrame();
+                    openPopFallbackTimer.restart();
+                }
                 root.visible = true;
-                root.raise();
-                root.requestActivate();
+                Launcher.presentWindow();
                 searchBar.focusInput();
                 root._expandMorphArmed = true;
-                if (Config.ui.openPopEnabled)
+                if (Config.ui.openPopEnabled && (wasClosing || alreadyVisible))
                     openPopAnim.restart();
                 root.shown();
             } else {
+                root._openPopPending = false;
+                openPopFallbackTimer.stop();
                 root._expandMorphArmed = false;
                 openPopAnim.stop();
                 compactMorphAnim.stop();
@@ -981,6 +1020,8 @@ LauncherWindowBase {
     onVisibleChanged: {
         if (!visible) {
             root._closingHidePending = false;
+            root._openPopPending = false;
+            openPopFallbackTimer.stop();
             root._expandMorphArmed = false;
             root.syncCompactMorph(false);
             bangWaveAnim.stop();

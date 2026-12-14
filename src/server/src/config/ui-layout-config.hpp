@@ -88,6 +88,12 @@ struct SearchBarLayoutConfig {
   int accessoryMaxWidth = 220;
   int dividerVisible = -1;
   int dividerHeight = 1;
+  float loadingBarHeight = 1.5F;
+  int loadingBarGlowHeight = 8;
+  float loadingBarGlowAlpha = 0.42F;
+  int loadingBarDurationMs = 1250;
+  float loadingBarBeamRatio = 0.36F;
+  std::string loadingBarColor;
   float textSize = 0.0F;
   float textSizeScale = 1.2F;
   int textWeight = 400;
@@ -111,6 +117,12 @@ template <> struct Partial<SearchBarLayoutConfig> {
   std::optional<int> accessoryMaxWidth;
   std::optional<int> dividerVisible;
   std::optional<int> dividerHeight;
+  std::optional<float> loadingBarHeight;
+  std::optional<int> loadingBarGlowHeight;
+  std::optional<float> loadingBarGlowAlpha;
+  std::optional<int> loadingBarDurationMs;
+  std::optional<float> loadingBarBeamRatio;
+  std::optional<std::string> loadingBarColor;
   std::optional<float> textSize;
   std::optional<float> textSizeScale;
   std::optional<int> textWeight;

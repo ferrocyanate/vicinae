@@ -96,6 +96,27 @@ int UiLayoutBridge::searchBarAccessoryMaxWidth() const {
 }
 int UiLayoutBridge::searchBarDividerVisible() const { return uiCfg().searchBar.dividerVisible; }
 int UiLayoutBridge::searchBarDividerHeight() const { return std::max(0, uiCfg().searchBar.dividerHeight); }
+qreal UiLayoutBridge::searchBarLoadingBarHeight() const {
+  return std::clamp<qreal>(uiCfg().searchBar.loadingBarHeight, 1.0, 4.0);
+}
+int UiLayoutBridge::searchBarLoadingBarGlowHeight() const {
+  return std::clamp(uiCfg().searchBar.loadingBarGlowHeight, 1, 24);
+}
+qreal UiLayoutBridge::searchBarLoadingBarGlowAlpha() const {
+  return std::clamp<qreal>(uiCfg().searchBar.loadingBarGlowAlpha, 0.0, 1.0);
+}
+int UiLayoutBridge::searchBarLoadingBarDurationMs() const {
+  return std::clamp(uiCfg().searchBar.loadingBarDurationMs, 300, 4000);
+}
+qreal UiLayoutBridge::searchBarLoadingBarBeamRatio() const {
+  return std::clamp<qreal>(uiCfg().searchBar.loadingBarBeamRatio, 0.12, 0.80);
+}
+bool UiLayoutBridge::hasSearchBarLoadingBarColor() const {
+  return parseColor(uiCfg().searchBar.loadingBarColor);
+}
+QColor UiLayoutBridge::searchBarLoadingBarColor() const {
+  return resolveColor(uiCfg().searchBar.loadingBarColor);
+}
 qreal UiLayoutBridge::searchBarTextSize() const { return std::max(0.0F, uiCfg().searchBar.textSize); }
 qreal UiLayoutBridge::searchBarTextSizeScale() const {
   return uiCfg().searchBar.textSizeScale > 0.0F ? uiCfg().searchBar.textSizeScale : 1.2;

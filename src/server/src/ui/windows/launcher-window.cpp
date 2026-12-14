@@ -457,20 +457,8 @@ void LauncherWindow::handleVisibilityChanged(bool visible) {
 
   if (visible) {
     syncStateBeforeShow();
-    // On macOS the QML window has already made itself visible, and show() would also reset the window
-    // state: AppKit reports the fixed-size panel as zoomed, so Qt would animate an un-zoom that blocks
-    // for ~40 ms and can move the window.
-#ifndef Q_OS_MACOS
-    m_window->show();
-#endif
-    m_window->raise();
-    LauncherWindowPlatform::grantForeground();
-    m_window->requestActivate();
-#ifdef Q_OS_LINUX
-    // layer-shell has its own focus mechanism, we don't need a token
-    if (!isLayerShellActive()) { Wayland::XdgActivation::activateWindow(m_window); }
-#endif
   } else {
+    disconnect(m_openFrameConnection);
     setCommandHeld(false);
     LauncherWindowPlatform::suppressHeldKeyReleases();
     if (m_dragOverlayVisible) endWindowDrag();
@@ -488,6 +476,32 @@ void LauncherWindow::handleVisibilityChanged(bool visible) {
       tryCompaction();
     }
   }
+}
+
+void LauncherWindow::presentWindow() {
+  if (!m_window) return;
+#ifndef Q_OS_MACOS
+  if (!m_window->isVisible()) { m_window->show(); }
+#endif
+  m_window->raise();
+  LauncherWindowPlatform::grantForeground();
+  m_window->requestActivate();
+#ifdef Q_OS_LINUX
+  // layer-shell has its own focus mechanism, we don't need a token
+  if (!isLayerShellActive()) { Wayland::XdgActivation::activateWindow(m_window); }
+#endif
+}
+
+void LauncherWindow::armOpenPopAfterFrame() {
+  disconnect(m_openFrameConnection);
+  if (!m_window) return;
+  m_openFrameConnection = connect(
+      m_window, &QQuickWindow::frameSwapped, this,
+      [this]() {
+        m_openFrameConnection = {};
+        emit openFrameSwapped();
+      },
+      static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
 }
 
 void LauncherWindow::finishCloseHide() {
@@ -555,6 +569,7 @@ void LauncherWindow::loadRoot() {
 bool LauncherWindow::foregroundLent() { return LauncherWindowPlatform::foregroundLent(); }
 
 void LauncherWindow::unloadRoot() {
+  disconnect(m_openFrameConnection);
   m_closeHideFallbackTimer.stop();
   if (m_dragOverlayVisible) endWindowDrag();
   m_ctx.navigation->setWindow(nullptr);

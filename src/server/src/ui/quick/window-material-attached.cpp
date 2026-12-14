@@ -1,4 +1,5 @@
 #include "ui/quick/window-material-attached.hpp"
+#include <QMetaObject>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <qevent.h>
@@ -21,14 +22,14 @@ void WindowMaterialAttached::setEnabled(bool value) {
   if (m_enabled == value) return;
   m_enabled = value;
   emit enabledChanged();
-  apply();
+  scheduleApply();
 }
 
 void WindowMaterialAttached::setRadius(int value) {
   if (m_radius == value) return;
   m_radius = value;
   emit radiusChanged();
-  apply();
+  scheduleApply();
 }
 
 bool WindowMaterialAttached::supportsRegionalBlur() {
@@ -41,7 +42,7 @@ void WindowMaterialAttached::setRegion(const QRect &value) {
   m_region = value;
   m_hasExplicitRegion = true;
   emit regionChanged();
-  apply();
+  scheduleApply();
 }
 
 void WindowMaterialAttached::trackWindow(QWindow *window) {
@@ -50,6 +51,9 @@ void WindowMaterialAttached::trackWindow(QWindow *window) {
   m_window->installEventFilter(this);
   connect(m_window, &QWindow::widthChanged, this, &WindowMaterialAttached::apply);
   connect(m_window, &QWindow::heightChanged, this, &WindowMaterialAttached::apply);
+  if (auto *qw = qobject_cast<QQuickWindow *>(m_window)) {
+    connect(qw, &QQuickWindow::afterAnimating, this, &WindowMaterialAttached::flushPendingApply);
+  }
 }
 
 void WindowMaterialAttached::onWindowChanged(QQuickWindow *window) {
@@ -57,11 +61,15 @@ void WindowMaterialAttached::onWindowChanged(QQuickWindow *window) {
     m_window->removeEventFilter(this);
     disconnect(m_window, &QWindow::widthChanged, this, &WindowMaterialAttached::apply);
     disconnect(m_window, &QWindow::heightChanged, this, &WindowMaterialAttached::apply);
+    if (auto *qw = qobject_cast<QQuickWindow *>(m_window)) {
+      disconnect(qw, &QQuickWindow::afterAnimating, this, &WindowMaterialAttached::flushPendingApply);
+    }
     auto *mgr = WindowMaterial::manager();
     if (mgr && m_surfaceReady && m_applied) mgr->clear(m_window);
     m_window = nullptr;
     m_surfaceReady = false;
     m_applied = false;
+    m_dirty = false;
   }
 
   if (window) {
@@ -70,7 +78,27 @@ void WindowMaterialAttached::onWindowChanged(QQuickWindow *window) {
   }
 }
 
+void WindowMaterialAttached::scheduleApply() {
+  auto *qw = qobject_cast<QQuickWindow *>(m_window);
+  if (!qw || !m_surfaceReady || !m_applied) {
+    apply();
+    return;
+  }
+  if (!m_dirty) {
+    m_dirty = true;
+    qw->update();
+    QMetaObject::invokeMethod(this, &WindowMaterialAttached::flushPendingApply, Qt::QueuedConnection);
+  }
+}
+
+void WindowMaterialAttached::flushPendingApply() {
+  if (!m_dirty) return;
+  m_dirty = false;
+  apply();
+}
+
 void WindowMaterialAttached::apply() {
+  m_dirty = false;
   auto *mgr = WindowMaterial::manager();
   if (!m_window || !mgr || !mgr->isSupported()) return;
 

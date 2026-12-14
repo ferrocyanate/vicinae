@@ -57,6 +57,13 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(int searchBarAccessoryMaxWidth READ searchBarAccessoryMaxWidth NOTIFY changed)
   Q_PROPERTY(int searchBarDividerVisible READ searchBarDividerVisible NOTIFY changed)
   Q_PROPERTY(int searchBarDividerHeight READ searchBarDividerHeight NOTIFY changed)
+  Q_PROPERTY(qreal searchBarLoadingBarHeight READ searchBarLoadingBarHeight NOTIFY changed)
+  Q_PROPERTY(int searchBarLoadingBarGlowHeight READ searchBarLoadingBarGlowHeight NOTIFY changed)
+  Q_PROPERTY(qreal searchBarLoadingBarGlowAlpha READ searchBarLoadingBarGlowAlpha NOTIFY changed)
+  Q_PROPERTY(int searchBarLoadingBarDurationMs READ searchBarLoadingBarDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal searchBarLoadingBarBeamRatio READ searchBarLoadingBarBeamRatio NOTIFY changed)
+  Q_PROPERTY(bool hasSearchBarLoadingBarColor READ hasSearchBarLoadingBarColor NOTIFY changed)
+  Q_PROPERTY(QColor searchBarLoadingBarColor READ searchBarLoadingBarColor NOTIFY changed)
   Q_PROPERTY(qreal searchBarTextSize READ searchBarTextSize NOTIFY changed)
   Q_PROPERTY(qreal searchBarTextSizeScale READ searchBarTextSizeScale NOTIFY changed)
   Q_PROPERTY(int searchBarTextWeight READ searchBarTextWeight NOTIFY changed)
@@ -417,6 +424,13 @@ public:
   int searchBarAccessoryMaxWidth() const;
   int searchBarDividerVisible() const;
   int searchBarDividerHeight() const;
+  qreal searchBarLoadingBarHeight() const;
+  int searchBarLoadingBarGlowHeight() const;
+  qreal searchBarLoadingBarGlowAlpha() const;
+  int searchBarLoadingBarDurationMs() const;
+  qreal searchBarLoadingBarBeamRatio() const;
+  bool hasSearchBarLoadingBarColor() const;
+  QColor searchBarLoadingBarColor() const;
   qreal searchBarTextSize() const;
   qreal searchBarTextSizeScale() const;
   int searchBarTextWeight() const;
