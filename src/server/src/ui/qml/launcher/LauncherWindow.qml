@@ -36,7 +36,8 @@ LauncherWindowBase {
             windowHeight: root._h
             windowWidth: root._w
             inset: root.appearance.contentInset
-            barTopY: floatingStatusBar.y - root.appearance.contentInset - (root.headerOverlap > 0 ? 0 : root.headerHeight)
+            barTopY: (compactMorphAnim.running ? root._h : root._morphHInt) - floatingStatusBar.height - root.appearance.contentInset - (root.headerOverlap > 0 ? 0 : root.headerHeight)
+            freezeBackdropCapture: root._closingHidePending
         }
     }
     Component {
@@ -76,6 +77,7 @@ LauncherWindowBase {
     property real _expandProgress: Launcher.compacted ? 0.0 : 1.0
     readonly property real _clampedProgress: Math.max(0, Math.min(1, _expandProgress))
     readonly property real morphContentH: Math.max(root._compactH, Math.min(root._h + Math.max(0, root.shadowPadding - 2), root._compactH + root._morphSpan * _expandProgress))
+    readonly property int _morphHInt: Math.round(root.morphContentH)
     readonly property bool _showingBody: root._expandProgress > 0.01
     readonly property int expandedHeight: root._h + 2 * shadowPadding
 
@@ -90,6 +92,18 @@ LauncherWindowBase {
     property bool _expandMorphArmed: false
     property bool _closingHidePending: false
     property bool _openPopPending: false
+    readonly property real _closeProgress: {
+        if (!root._closingHidePending)
+            return 0.0;
+        const oSpan = 1.0 - Config.ui.closePopEndOpacity;
+        if (oSpan > 0.05)
+            return Math.max(0, Math.min(1, (1.0 - root._openOpacity) / oSpan));
+        const sSpan = Math.abs(1.0 - Config.ui.closePopEndScale);
+        if (sSpan > 0.004)
+            return Math.max(0, Math.min(1, Math.abs(1.0 - root._openScale) / sSpan));
+        return 0.0;
+    }
+    readonly property real _closeInnerFade: root._closingHidePending ? Math.max(0.25, 1.0 - root._closeProgress * 0.75) : 1.0
 
     function _startArmedOpenPop() {
         if (!root._openPopPending)
@@ -190,7 +204,7 @@ LauncherWindowBase {
             target: root
             property: "_openOpacity"
             to: 1.0
-            duration: Math.max(45, Math.round(Config.ui.openPopDurationMs * 0.55))
+            duration: Math.max(55, Math.round(Config.ui.openPopDurationMs * 0.72))
             easing.type: Easing.OutCubic
         }
     }
@@ -290,31 +304,20 @@ LauncherWindowBase {
     }
 
     Item {
-        id: shadowMask
-        width: root.width
-        height: root.height
-        visible: false
-        layer.enabled: root.shadowEnabled && !root.nativeChrome && root.visible
-
-        Rectangle {
-            x: root.shadowPadding
-            y: root.shadowPadding
-            width: root._w
-            height: Math.round(root.morphContentH)
-            radius: Config.borderRounding
-            color: "white"
-        }
-    }
-
-    Item {
         id: shadowCaster
+        readonly property real outerHaloStartBlur: Math.min(20, Math.max(12, Config.ui.bangPopOuterSplashSpread * 0.28))
+        readonly property real outerHaloEndBlur: Math.max(outerHaloStartBlur + 8, Config.ui.bangPopOuterSplashSpread * 0.88)
+        readonly property bool outerHaloActive: bangWaveAnim.running && root._bangWave < 0.995 && Config.ui.bangPopShadowGlowAlpha > 0.001 && Config.ui.bangPopOuterSplashSpread > 0
+        readonly property real outerHaloBlur: outerHaloActive ? outerHaloStartBlur + (outerHaloEndBlur - outerHaloStartBlur) * root._bangWave : 0
+        readonly property int activePad: Math.min(root.shadowPadding, Math.max(Config.shadowSize > 0 ? Math.ceil(Config.shadowSize * 1.6) : 0, outerHaloActive ? Math.ceil(outerHaloBlur * 1.2) : 0))
+
         anchors.fill: parent
-        visible: root.shadowEnabled && !root.nativeChrome
+        visible: root.shadowEnabled && !root.nativeChrome && shadowCaster.activePad > 0
         opacity: root._openOpacity
         transform: [
             Scale {
                 origin.x: root.shadowPadding + root._w / 2
-                origin.y: root.shadowPadding + Math.round(root.morphContentH) / 2
+                origin.y: root.shadowPadding + root._morphHInt / 2
                 xScale: root._openScale * root._bangScale
                 yScale: root._openScale * root._bangScale
             },
@@ -324,38 +327,19 @@ LauncherWindowBase {
             }
         ]
 
-        RectangularShadow {
-            x: root.shadowPadding
-            y: root.shadowPadding
-            width: root._w
-            height: Math.round(root.morphContentH)
+        SourceBlendRect {
+            x: root.shadowPadding - shadowCaster.activePad
+            y: root.shadowPadding - shadowCaster.activePad
+            width: root._w + 2 * shadowCaster.activePad
+            height: root._morphHInt + 2 * shadowCaster.activePad
             radius: root.cornerRadius
-            blur: Config.shadowSize
-            color: root.csdShadowColor
-        }
-
-        // Zen zen-urlbar-searchmode expanding outer wave: analytic SDF blur animates outward from 20px with zero texture reallocation.
-        RectangularShadow {
-            id: outerBangHalo
-            readonly property real startBlur: Math.min(20, Math.max(12, Config.ui.bangPopOuterSplashSpread * 0.28))
-            readonly property real endBlur: Math.max(outerBangHalo.startBlur + 8, Config.ui.bangPopOuterSplashSpread * 0.88)
-            visible: bangWaveAnim.running && root._bangWave < 0.995 && Config.ui.bangPopShadowGlowAlpha > 0.001 && Config.ui.bangPopOuterSplashSpread > 0
-            x: root.shadowPadding
-            y: root.shadowPadding
-            width: root._w
-            height: Math.round(root.morphContentH)
-            radius: root.cornerRadius
-            spread: 0
-            blur: outerBangHalo.startBlur + (outerBangHalo.endBlur - outerBangHalo.startBlur) * root._bangWave
-            color: root.blendColor(root._bangColor, Theme.foreground, 0.20)
-            opacity: (1.0 - root._bangWave) * Config.ui.bangPopShadowGlowAlpha
-        }
-
-        layer.enabled: root.shadowEnabled && !root.nativeChrome && root.visible
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskInverted: true
-            maskSource: shadowMask
+            overlay: true
+            cornerMask: true
+            borderWidth: shadowCaster.activePad
+            color: Config.shadowSize > 0 ? root.csdShadowColor : "transparent"
+            outerBorderWidth: Config.shadowSize
+            secondaryColor: shadowCaster.outerHaloActive ? Config.withAlpha(root.blendColor(root._bangColor, Theme.foreground, 0.20), (1.0 - root._bangWave) * Config.ui.bangPopShadowGlowAlpha) : "transparent"
+            secondaryHeight: shadowCaster.outerHaloBlur
         }
     }
 
@@ -369,7 +353,7 @@ LauncherWindowBase {
         transform: [
             Scale {
                 origin.x: root._w / 2
-                origin.y: Math.round(root.morphContentH) / 2
+                origin.y: root._morphHInt / 2
                 xScale: root._openScale * root._bangScale
                 yScale: root._openScale * root._bangScale
             },
@@ -382,7 +366,7 @@ LauncherWindowBase {
         Rectangle {
             id: windowBg
             width: root._w
-            height: Math.round(root.morphContentH)
+            height: root._morphHInt
             radius: root.cornerRadius
             color: root.appearance.windowBackground
         }
@@ -390,8 +374,9 @@ LauncherWindowBase {
         // Inner chromatic wash: centered evenly across the panel by default ("center" | "top" | "zen").
         Shape {
             id: bangSplashShape
+            preferredRendererType: Shape.CurveRenderer
             readonly property real splashW: Math.max(2, root._w - 2 * root.appearance.contentInset)
-            readonly property real splashH: Math.max(2, Math.round(root.morphContentH) - 2 * root.appearance.contentInset)
+            readonly property real splashH: Math.max(2, root._morphHInt - 2 * root.appearance.contentInset)
             readonly property real r: Math.max(1, Math.min(Math.max(0, root.cornerRadius - root.appearance.contentInset), splashW * 0.5, splashH * 0.5))
             readonly property bool zenOrigin: Config.ui.bangPopSplashOrigin === "zen"
             readonly property bool topOrigin: Config.ui.bangPopSplashOrigin === "top"
@@ -440,7 +425,7 @@ LauncherWindowBase {
             x: 0
             y: 0
             width: root._w
-            height: Math.round(root.morphContentH)
+            height: root._morphHInt
             clip: true
             visible: !Launcher.hasOverlay
 
@@ -468,11 +453,11 @@ LauncherWindowBase {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root._showingBody
-                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
+                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0)) * root._closeInnerFade
 
                     readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
                     readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
-                    readonly property bool _pillCutoutActive: _pillCutoutCapable && root._expandProgress > 0.18 && !Launcher.hasOverlay && floatingStatusBar.visible && _macBar !== null && root.statusBarOverlap > 0
+                    readonly property bool _pillCutoutActive: _pillCutoutCapable && !compactMorphAnim.running && root._expandProgress > 0.92 && !Launcher.hasOverlay && floatingStatusBar.visible && _macBar !== null && root.statusBarOverlap > 0
 
                 // Mask items remain effectively visible (hidden in main pass via ShaderEffectSource.hideSource) so
                 // live opacity/visibility transitions like menuPill always repaint the inverted cutout texture.
@@ -641,9 +626,9 @@ LauncherWindowBase {
         Loader {
             id: floatingStatusBar
             visible: root._expandProgress > 0.05 && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
-            opacity: Math.max(0, Math.min(1, root._expandProgress * 2.5))
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 2.5)) * root._closeInnerFade
             x: 0
-            y: Math.round(root.morphContentH) - height
+            y: root._morphHInt - height
             width: parent.width
             height: root.pageFooter?.implicitHeight ?? (item as Item)?.implicitHeight ?? 0
             active: Launcher.statusBarVisible && root.pageFooter === null
@@ -673,6 +658,7 @@ LauncherWindowBase {
             width: parent.width - 2 * root.appearance.contentInset
             height: root.headerHeight
             visible: root.headerVisible && !Launcher.hasOverlay
+            opacity: root._closeInnerFade
             enabled: !Launcher.alertModel.visible
             active: root.pageHeader === null
             sourceComponent: root.searchBarComponent
@@ -707,7 +693,7 @@ LauncherWindowBase {
             y: root.appearance.contentInset + root.headerHeight - Math.floor(height * 0.5)
             width: parent.width - 2 * root.appearance.contentInset
             visible: Launcher.searchVisible && root._showingBody && !Launcher.hasOverlay && (root.appearance.searchDividerVisible || searchLoadingBar.visualActive)
-            opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0)) * root._closeInnerFade
             loading: Launcher.isLoading
             dividerVisible: root.appearance.searchDividerVisible
         }
@@ -715,7 +701,7 @@ LauncherWindowBase {
         SourceBlendRect {
             visible: !root.nativeChrome
             width: root._w
-            height: Math.round(root.morphContentH)
+            height: root._morphHInt
             radius: root.cornerRadius
             overlay: true
             borderColor: root.blendColor(root._baseInnerBorder, root._bangColor, root._bangGlow * Config.ui.bangPopBorderGlowAlpha)

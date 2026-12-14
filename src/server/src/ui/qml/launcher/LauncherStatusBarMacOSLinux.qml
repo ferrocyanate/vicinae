@@ -14,6 +14,7 @@ Item {
     required property int windowWidth
     required property int inset
     property real barTopY: -1
+    property bool freezeBackdropCapture: false
 
     readonly property int pillHeight: Config.ui.statusBarPillHeight
     readonly property int pillRadius: Config.ui.statusBarPillRadius >= 0 ? Config.ui.statusBarPillRadius : Math.round(pillHeight / 2)
@@ -89,6 +90,7 @@ Item {
     ShaderEffectSource {
         id: statusBarBackdrop
         visible: false
+        live: !root.freezeBackdropCapture
         sourceItem: root._blurActive ? root.backdrop : null
         sourceRect: Qt.rect(0, root._capY, root._capW, root._capH)
         textureSize: Qt.size(
@@ -165,9 +167,7 @@ Item {
         layer.enabled: root._blurActive
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
-            blurEnabled: true
-            blur: 1.0
-            blurMax: 64
+            blurEnabled: false
             maskEnabled: true
             maskSource: statusBarBlurMask
         }

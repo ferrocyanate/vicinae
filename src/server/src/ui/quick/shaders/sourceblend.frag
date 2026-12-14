@@ -51,6 +51,35 @@ void main() {
         vec4 bc = u_borderColor;
         fragColor = (vec4(oc.rgb * oc.a, oc.a) * (shape - afterOuter)
                    + vec4(bc.rgb * bc.a, bc.a) * (afterOuter - innerShape)) * qt_Opacity;
+    } else if (u_mode == 3) {
+        // Zero-FBO outer drop shadow + bang halo with exact rounded-rect interior cutout.
+        float pad = u_borderWidth;
+        vec2 innerHalf = max(vec2(1.0), center - vec2(pad));
+        float r = min(u_radius, min(innerHalf.x, innerHalf.y));
+        float innerDist = roundedRectSDF(pixelPos - center, innerHalf, r);
+        float outside = smoothstep(-0.5, 0.5, innerDist);
+        if (outside <= 0.001) discard;
+
+        float dPos = max(innerDist, 0.0);
+        vec4 outPremul = vec4(0.0);
+
+        if (u_outerBorderWidth > 0.0 && u_color.a > 0.001) {
+            float shadowReach = min(max(u_outerBorderWidth * 1.5, 1.0), max(pad, 1.0));
+            float t = clamp(dPos / shadowReach, 0.0, 1.0);
+            float falloff = 0.62 * exp(-3.8 * t * t) * (1.0 - smoothstep(0.75, 1.0, t));
+            float a = u_color.a * falloff;
+            outPremul = vec4(u_color.rgb * a, a);
+        }
+
+        if (u_secondaryHeight > 0.0 && u_secondaryColor.a > 0.001) {
+            float haloReach = min(max(u_secondaryHeight * 1.15, 1.0), max(pad, 1.0));
+            float t = clamp(dPos / haloReach, 0.0, 1.0);
+            float falloff = 0.85 * exp(-3.2 * t * t) * (1.0 - smoothstep(0.75, 1.0, t));
+            float a = u_secondaryColor.a * falloff;
+            outPremul = outPremul * (1.0 - a) + vec4(u_secondaryColor.rgb * a, a);
+        }
+
+        fragColor = outPremul * outside * qt_Opacity;
     } else {
         vec4 fill = u_color;
 

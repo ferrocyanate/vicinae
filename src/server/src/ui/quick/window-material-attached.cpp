@@ -52,7 +52,11 @@ void WindowMaterialAttached::trackWindow(QWindow *window) {
   connect(m_window, &QWindow::widthChanged, this, &WindowMaterialAttached::apply);
   connect(m_window, &QWindow::heightChanged, this, &WindowMaterialAttached::apply);
   if (auto *qw = qobject_cast<QQuickWindow *>(m_window)) {
-    connect(qw, &QQuickWindow::afterAnimating, this, &WindowMaterialAttached::flushPendingApply);
+    connect(qw, &QQuickWindow::afterAnimating, this, [this]() {
+      if (!m_dirty) return;
+      m_dirty = false;
+      apply();
+    });
   }
 }
 
@@ -62,7 +66,7 @@ void WindowMaterialAttached::onWindowChanged(QQuickWindow *window) {
     disconnect(m_window, &QWindow::widthChanged, this, &WindowMaterialAttached::apply);
     disconnect(m_window, &QWindow::heightChanged, this, &WindowMaterialAttached::apply);
     if (auto *qw = qobject_cast<QQuickWindow *>(m_window)) {
-      disconnect(qw, &QQuickWindow::afterAnimating, this, &WindowMaterialAttached::flushPendingApply);
+      disconnect(qw, &QQuickWindow::afterAnimating, this, nullptr);
     }
     auto *mgr = WindowMaterial::manager();
     if (mgr && m_surfaceReady && m_applied) mgr->clear(m_window);
@@ -86,7 +90,6 @@ void WindowMaterialAttached::scheduleApply() {
   }
   if (!m_dirty) {
     m_dirty = true;
-    qw->update();
     QMetaObject::invokeMethod(this, &WindowMaterialAttached::flushPendingApply, Qt::QueuedConnection);
   }
 }
@@ -95,6 +98,9 @@ void WindowMaterialAttached::flushPendingApply() {
   if (!m_dirty) return;
   m_dirty = false;
   apply();
+  if (auto *qw = qobject_cast<QQuickWindow *>(m_window); qw && qw->isExposed()) {
+    qw->update();
+  }
 }
 
 void WindowMaterialAttached::apply() {

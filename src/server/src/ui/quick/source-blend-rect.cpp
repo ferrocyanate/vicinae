@@ -106,7 +106,12 @@ int SourceBlendMaterial::compare(const QSGMaterial *other) const {
   if (outerBorderColor != o->outerBorderColor)
     return outerBorderColor.rgba() < o->outerBorderColor.rgba() ? -1 : 1;
   if (outerBorderWidth != o->outerBorderWidth) return outerBorderWidth < o->outerBorderWidth ? -1 : 1;
-  if (itemSize != o->itemSize) return itemSize.width() < o->itemSize.width() ? -1 : 1;
+  if (itemSize != o->itemSize) {
+    return itemSize.width() != o->itemSize.width() ? (itemSize.width() < o->itemSize.width() ? -1 : 1)
+                                                   : (itemSize.height() < o->itemSize.height() ? -1 : 1);
+  }
+  if (secondaryColor != o->secondaryColor) return secondaryColor.rgba() < o->secondaryColor.rgba() ? -1 : 1;
+  if (secondaryHeight != o->secondaryHeight) return secondaryHeight < o->secondaryHeight ? -1 : 1;
   return 0;
 }
 
@@ -237,14 +242,16 @@ QSGNode *SourceBlendRect::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData 
   material->outerBorderWidth = static_cast<float>(m_outerBorderWidth);
   material->secondaryHeight = static_cast<float>(m_secondaryHeight);
 
-  if (m_cornerMask)
+  if (m_overlay && m_cornerMask)
+    material->mode = 3;
+  else if (m_cornerMask)
     material->mode = 1;
   else if (m_overlay)
     material->mode = 2;
   else
     material->mode = 0;
 
-  material->sourceBlend = (material->mode != 2 && m_backgroundColor.alphaF() > 0.0);
+  material->sourceBlend = (material->mode < 2 && m_backgroundColor.alphaF() > 0.0);
   material->setFlag(QSGMaterial::Blending, true);
   node->markDirty(QSGNode::DirtyMaterial);
   return node;
