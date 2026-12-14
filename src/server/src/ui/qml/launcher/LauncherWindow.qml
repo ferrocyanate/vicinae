@@ -87,6 +87,14 @@ LauncherWindowBase {
     property real _shakeX: 0
     property color _bangColor: Theme.accent
     property bool _expandMorphArmed: false
+    property bool _closingHidePending: false
+
+    readonly property real _totalScale: Math.max(0.5, root._openScale * root._bangScale)
+    readonly property real _targetContentH: (Config.ui.compactMorphBlurSyncLive || !compactMorphAnim.running) ? root.morphContentH : (Launcher.compacted ? root._compactH : root._h)
+    readonly property int _matW: Math.max(2, Math.min(root.width, Math.round(root._w * root._totalScale)))
+    readonly property int _matH: Math.max(2, Math.min(root.height, Math.round(root._targetContentH * root._totalScale)))
+    readonly property int _matX: Math.max(0, Math.min(root.width - root._matW, Math.round(root.shadowPadding + (root._w - root._matW) * 0.5 + root._shakeX)))
+    readonly property int _matY: Math.max(0, Math.min(root.height - root._matH, Math.round(root.shadowPadding + (root._targetContentH - root._matH) * 0.5 + root._openY)))
 
     readonly property color _baseInnerBorder: Config.withAlpha(Config.ui.hasBorderInnerColor ? Config.ui.borderInnerColor : Theme.mainWindowBorder, Config.ui.borderInnerAlpha >= 0 ? Config.ui.borderInnerAlpha : Config.windowOpacity)
     readonly property color _baseOuterBorder: Config.withAlpha(Config.ui.hasBorderOuterColor ? Config.ui.borderOuterColor : Theme.mainWindowOuterBorder, Config.ui.borderOuterAlpha >= 0 ? Config.ui.borderOuterAlpha : Theme.mainWindowOuterBorder.a * Config.windowOpacity)
@@ -132,8 +140,8 @@ LauncherWindowBase {
     visible: false
 
     WindowMaterial.enabled: root.blurEnabled && !root.nativeChrome
-    WindowMaterial.radius: root.cornerRadius
-    WindowMaterial.region: Qt.rect(shadowPadding, shadowPadding, root._w, Config.ui.compactMorphBlurSyncLive ? Math.round(root.morphContentH) : ((!compactMorphAnim.running && Launcher.compacted) ? root._compactH : root._h))
+    WindowMaterial.radius: Math.max(0, Math.round(root.cornerRadius * root._totalScale))
+    WindowMaterial.region: Qt.rect(root._matX, root._matY, root._matW, root._matH)
 
     NumberAnimation {
         id: compactMorphAnim
@@ -165,8 +173,42 @@ LauncherWindowBase {
             target: root
             property: "_openOpacity"
             to: 1.0
-            duration: Math.max(60, Math.round(Config.ui.openPopDurationMs * 0.72))
+            duration: Math.max(45, Math.round(Config.ui.openPopDurationMs * 0.55))
             easing.type: Easing.OutCubic
+        }
+    }
+
+    ParallelAnimation {
+        id: closePopAnim
+        onFinished: {
+            if (!root._closingHidePending)
+                return;
+            root._closingHidePending = false;
+            root.visible = false;
+            root._openScale = 1.0;
+            root._openY = 0;
+            root._openOpacity = 1.0;
+        }
+        NumberAnimation {
+            target: root
+            property: "_openScale"
+            to: Config.ui.closePopEndScale
+            duration: Config.ui.closePopDurationMs
+            easing.type: Easing.InCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "_openY"
+            to: Config.ui.closePopOffsetY
+            duration: Config.ui.closePopDurationMs
+            easing.type: Easing.InCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "_openOpacity"
+            to: Config.ui.closePopEndOpacity
+            duration: Config.ui.closePopDurationMs
+            easing.type: Easing.InCubic
         }
     }
 
@@ -229,7 +271,7 @@ LauncherWindowBase {
         width: root.width
         height: root.height
         visible: false
-        layer.enabled: true
+        layer.enabled: root.shadowEnabled && !root.nativeChrome && root.visible
 
         Rectangle {
             x: root.shadowPadding
@@ -265,11 +307,25 @@ LauncherWindowBase {
             width: root._w
             height: Math.round(root.morphContentH)
             radius: root.cornerRadius
-            blur: root.shadowPadding
-            color: root.blendColor(root.csdShadowColor, root._bangColor, root._bangGlow * Config.ui.bangPopShadowGlowAlpha)
+            blur: Config.shadowSize
+            color: root.csdShadowColor
         }
 
-        layer.enabled: root.shadowEnabled && !root.nativeChrome
+        // Arc-style chromatic splash radiating strictly outside the window border into shadowPadding.
+        RectangularShadow {
+            id: outerBangHalo
+            visible: root._bangGlow > 0.01 && Config.ui.bangPopShadowGlowAlpha > 0.001 && Config.ui.bangPopOuterSplashSpread > 0
+            x: root.shadowPadding
+            y: root.shadowPadding
+            width: root._w
+            height: Math.round(root.morphContentH)
+            radius: root.cornerRadius
+            spread: Math.round(Config.ui.bangPopOuterSplashSpread * 0.16 * root._bangGlow)
+            blur: Math.max(12, Math.round(Config.ui.bangPopOuterSplashSpread * (0.34 + 0.34 * root._bangGlow)))
+            color: Config.withAlpha(root._bangColor, Math.min(1.0, root._bangGlow * Config.ui.bangPopShadowGlowAlpha))
+        }
+
+        layer.enabled: root.shadowEnabled && !root.nativeChrome && root.visible
         layer.effect: MultiEffect {
             maskEnabled: true
             maskInverted: true
@@ -385,7 +441,7 @@ LauncherWindowBase {
                     Layout.fillWidth: true
                     implicitHeight: Launcher.searchVisible ? Config.ui.searchBarDividerHeight : 0
                     visible: Launcher.searchVisible && root._showingBody && Config.ui.searchBarDividerHeight > 0
-                    opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.12) / 0.45))
+                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
                     loading: Launcher.isLoading
                     dividerVisible: root.appearance.searchDividerVisible
                 }
@@ -395,10 +451,7 @@ LauncherWindowBase {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root._showingBody
-                    opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.08) / 0.65))
-                    transform: Translate {
-                        y: (1.0 - root._clampedProgress) * -10
-                    }
+                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
 
                     readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
                     readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
@@ -455,9 +508,9 @@ LauncherWindowBase {
                 ShaderEffectSource {
                     id: statusBarCutoutMask
                     visible: false
-                    live: true
+                    live: contentViewport._pillCutoutActive && root.visible
                     hideSource: true
-                    sourceItem: contentViewport._pillCutoutCapable ? statusBarCutoutMaskItems : null
+                    sourceItem: (contentViewport._pillCutoutActive && root.visible) ? statusBarCutoutMaskItems : null
                 }
 
                 Item {
@@ -465,7 +518,7 @@ LauncherWindowBase {
                     anchors.fill: parent
                     anchors.bottomMargin: (root.contentEffect === null || !root.appearance.floatingStatusBar) && floatingStatusBar.visible ? floatingStatusBar.height - root.appearance.contentInset : 0
                     clip: true
-                    layer.enabled: contentViewport._pillCutoutCapable
+                    layer.enabled: contentViewport._pillCutoutActive && root.visible
                     layer.effect: MultiEffect {
                         autoPaddingEnabled: false
                         maskEnabled: true
@@ -570,8 +623,8 @@ LauncherWindowBase {
 
         Loader {
             id: floatingStatusBar
-            visible: root._expandProgress > 0.18 && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
-            opacity: Math.max(0, Math.min(1, (root._expandProgress - 0.25) / 0.55))
+            visible: root._expandProgress > 0.05 && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 2.5))
             x: 0
             y: Math.round(root.morphContentH) - height
             width: parent.width
@@ -823,18 +876,20 @@ LauncherWindowBase {
             if (!Launcher.searchVisible)
                 Qt.callLater(searchBar.focusInput);
         }
-        function onCommandViewPushed(componentUrl, properties) {
+        function onCommandViewPushed(componentUrl, properties, host) {
             const tr = (root.visible && Config.ui.pageTransitionEnabled) ? StackView.PushTransition : StackView.Immediate;
             commandStack.push(pageComponent, {
                 viewUrl: componentUrl,
-                viewProperties: properties
+                viewProperties: properties,
+                retainedHost: host
             }, tr);
         }
-        function onCommandViewReplaced(componentUrl, properties) {
+        function onCommandViewReplaced(componentUrl, properties, host) {
             const tr = (root.visible && Config.ui.pageTransitionEnabled) ? StackView.ReplaceTransition : StackView.Immediate;
             commandStack.replace(commandStack.currentItem, pageComponent, {
                 viewUrl: componentUrl,
-                viewProperties: properties
+                viewProperties: properties,
+                retainedHost: host
             }, tr);
         }
         function onCommandViewPopped() {
@@ -859,6 +914,8 @@ LauncherWindowBase {
         target: Launcher.nav
         function onWindowVisiblityChanged(visible) {
             if (visible) {
+                root._closingHidePending = false;
+                closePopAnim.stop();
                 root._expandMorphArmed = false;
                 root.syncCompactMorph(false);
                 root.aboutToShow();
@@ -868,7 +925,7 @@ LauncherWindowBase {
                     openPopAnim.stop();
                     root._openScale = Config.ui.openPopStartScale;
                     root._openY = Config.ui.openPopOffsetY;
-                    root._openOpacity = 0.0;
+                    root._openOpacity = Config.ui.openPopStartOpacity;
                 } else {
                     root._openScale = 1.0;
                     root._openY = 0;
@@ -889,32 +946,39 @@ LauncherWindowBase {
                 bangScaleAnim.stop();
                 bangGlowAnim.stop();
                 bangShakeAnim.stop();
-                root._openScale = 1.0;
-                root._openY = 0;
-                root._openOpacity = 1.0;
                 root._bangScale = 1.0;
                 root._bangGlow = 0.0;
                 root._shakeX = 0;
-                root.visible = false;
+                if (root.visible && Config.ui.closePopEnabled) {
+                    root._closingHidePending = true;
+                    closePopAnim.restart();
+                } else {
+                    closePopAnim.stop();
+                    root._closingHidePending = false;
+                    root._openScale = 1.0;
+                    root._openY = 0;
+                    root._openOpacity = 1.0;
+                    root.visible = false;
+                }
             }
         }
     }
 
     Shortcut {
         sequence: "Escape"
-        enabled: !Launcher.alertModel.visible && !Launcher.actionPanel.open && !Launcher.footerPanel.open && !Launcher.hasOverlay
+        enabled: !root._closingHidePending && !Launcher.alertModel.visible && !Launcher.actionPanel.open && !Launcher.footerPanel.open && !Launcher.hasOverlay
         onActivated: Launcher.handleEscape()
     }
 
     Shortcut {
         sequence: "Shift+Escape"
-        enabled: !Launcher.alertModel.visible
+        enabled: !root._closingHidePending && !Launcher.alertModel.visible
         onActivated: Launcher.popToRoot()
     }
 
     Shortcut {
         sequence: Keybinds.toggleActionPanelSequence
-        enabled: !Launcher.alertModel.visible
+        enabled: !root._closingHidePending && !Launcher.alertModel.visible
         onActivated: {
             if (Launcher.compacted)
                 Launcher.expand();

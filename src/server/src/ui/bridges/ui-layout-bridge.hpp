@@ -314,14 +314,22 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(bool openPopEnabled READ openPopEnabled NOTIFY changed)
   Q_PROPERTY(int openPopDurationMs READ openPopDurationMs NOTIFY changed)
   Q_PROPERTY(qreal openPopStartScale READ openPopStartScale NOTIFY changed)
+  Q_PROPERTY(qreal openPopStartOpacity READ openPopStartOpacity NOTIFY changed)
   Q_PROPERTY(qreal openPopOvershoot READ openPopOvershoot NOTIFY changed)
   Q_PROPERTY(int openPopOffsetY READ openPopOffsetY NOTIFY changed)
+
+  Q_PROPERTY(bool closePopEnabled READ closePopEnabled NOTIFY changed)
+  Q_PROPERTY(int closePopDurationMs READ closePopDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal closePopEndScale READ closePopEndScale NOTIFY changed)
+  Q_PROPERTY(qreal closePopEndOpacity READ closePopEndOpacity NOTIFY changed)
+  Q_PROPERTY(int closePopOffsetY READ closePopOffsetY NOTIFY changed)
 
   Q_PROPERTY(bool bangPopEnabled READ bangPopEnabled NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnAlias READ bangPopTriggerOnAlias NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnCompleter READ bangPopTriggerOnCompleter NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnAiTab READ bangPopTriggerOnAiTab NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnActivate READ bangPopTriggerOnActivate NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnBang READ bangPopTriggerOnBang NOTIFY changed)
   Q_PROPERTY(qreal bangPopMinScale READ bangPopMinScale NOTIFY changed)
   Q_PROPERTY(qreal bangPopRebounceScale READ bangPopRebounceScale NOTIFY changed)
   Q_PROPERTY(int bangPopMinDurationMs READ bangPopMinDurationMs NOTIFY changed)
@@ -329,6 +337,7 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(qreal bangPopSplashAlpha READ bangPopSplashAlpha NOTIFY changed)
   Q_PROPERTY(qreal bangPopBorderGlowAlpha READ bangPopBorderGlowAlpha NOTIFY changed)
   Q_PROPERTY(qreal bangPopShadowGlowAlpha READ bangPopShadowGlowAlpha NOTIFY changed)
+  Q_PROPERTY(int bangPopOuterSplashSpread READ bangPopOuterSplashSpread NOTIFY changed)
   Q_PROPERTY(int bangPopDecayDurationMs READ bangPopDecayDurationMs NOTIFY changed)
   Q_PROPERTY(bool bangPopAutoIconColor READ bangPopAutoIconColor NOTIFY changed)
   Q_PROPERTY(bool hasBangPopFallbackColor READ hasBangPopFallbackColor NOTIFY changed)
@@ -645,14 +654,22 @@ public:
   bool openPopEnabled() const;
   int openPopDurationMs() const;
   qreal openPopStartScale() const;
+  qreal openPopStartOpacity() const;
   qreal openPopOvershoot() const;
   int openPopOffsetY() const;
+
+  bool closePopEnabled() const;
+  int closePopDurationMs() const;
+  qreal closePopEndScale() const;
+  qreal closePopEndOpacity() const;
+  int closePopOffsetY() const;
 
   bool bangPopEnabled() const;
   bool bangPopTriggerOnAlias() const;
   bool bangPopTriggerOnCompleter() const;
   bool bangPopTriggerOnAiTab() const;
   bool bangPopTriggerOnActivate() const;
+  bool bangPopTriggerOnBang() const;
   qreal bangPopMinScale() const;
   qreal bangPopRebounceScale() const;
   int bangPopMinDurationMs() const;
@@ -660,6 +677,7 @@ public:
   qreal bangPopSplashAlpha() const;
   qreal bangPopBorderGlowAlpha() const;
   qreal bangPopShadowGlowAlpha() const;
+  int bangPopOuterSplashSpread() const;
   int bangPopDecayDurationMs() const;
   bool bangPopAutoIconColor() const;
   bool hasBangPopFallbackColor() const;

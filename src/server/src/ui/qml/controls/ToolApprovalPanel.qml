@@ -63,7 +63,7 @@ ColumnLayout {
             TextEdit {
                 id: details
                 width: scroll.width
-                text: root.approval.summary || root.approval.arguments
+                text: (root.approval.summary || root.approval.arguments) ?? ""
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.WrapAnywhere
                 readOnly: true

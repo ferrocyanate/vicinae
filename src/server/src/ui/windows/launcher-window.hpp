@@ -156,6 +156,8 @@ public:
   int dragActiveAnchor() const { return m_dragActiveAnchor; }
   Q_INVOKABLE void openFooterMenu();
   Q_INVOKABLE QColor resolveIconAccent(const QString &sourceUrl) const;
+  Q_INVOKABLE void retainViewHost(QObject *host);
+  Q_INVOKABLE void releaseViewHost(QObject *host);
 
 signals:
   void compactedChanged();
@@ -167,8 +169,8 @@ signals:
   void commandViewHostChanged();
   void searchTextUpdated(const QString &text);
   void viewNavigatedBack();
-  void commandViewPushed(const QUrl &componentUrl, const QVariantMap &properties);
-  void commandViewReplaced(const QUrl &componentUrl, const QVariantMap &properties);
+  void commandViewPushed(const QUrl &componentUrl, const QVariantMap &properties, QObject *host);
+  void commandViewReplaced(const QUrl &componentUrl, const QVariantMap &properties, QObject *host);
   void commandViewPopped();
   void navigationStatusChanged();
   void toastActiveChanged();

@@ -3,6 +3,7 @@
 #include "navigation-controller.hpp"
 #include "ui/action-panel/action-list-view.hpp"
 #include "ui/action-panel/action-panel-view.hpp"
+#include <QTimer>
 #include <qlogging.h>
 #include <stdexcept>
 
@@ -167,5 +168,21 @@ void BaseView::setLoading(bool value) {
 }
 
 std::vector<QString> BaseView::argumentValues() const { return {}; }
+
+void BaseView::retainUi() { ++m_uiRetainCount; }
+
+void BaseView::releaseUi() {
+  if (m_uiRetainCount > 0) --m_uiRetainCount;
+  if (m_uiRetainCount == 0 && m_navigationDeletePending) {
+    QTimer::singleShot(0, this, [this]() { deleteLater(); });
+  }
+}
+
+void BaseView::scheduleNavigationDelete() {
+  m_navigationDeletePending = true;
+  if (m_uiRetainCount == 0) {
+    QTimer::singleShot(0, this, [this]() { deleteLater(); });
+  }
+}
 
 BaseView::BaseView(QObject *parent) : QObject(parent) {}

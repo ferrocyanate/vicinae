@@ -23,9 +23,9 @@ Item {
         id: listView
         anchors.fill: parent
 
-        cmdModel: root.host.listModel
-        emptyTitle: root.host.emptyTitle || qsTr("No tabs")
-        emptyDescription: root.host.emptyDescription
-        emptyIcon: root.host.emptyIcon.valid ? root.host.emptyIcon : Img.icon(BuiltinIcon.AppWindowSidebarLeft).withFillColor(Theme.foreground)
+        cmdModel: root.host?.listModel ?? null
+        emptyTitle: root.host?.emptyTitle || qsTr("No tabs")
+        emptyDescription: root.host?.emptyDescription ?? ""
+        emptyIcon: root.host?.emptyIcon.valid ? root.host.emptyIcon : Img.icon(BuiltinIcon.AppWindowSidebarLeft).withFillColor(Theme.foreground)
     }
 }

@@ -203,11 +203,18 @@ bool BrowserTabSearchViewHost::isLuckyOnboarding() const {
 }
 
 void BrowserTabSearchViewHost::textChanged(const QString &text) {
+  const bool wasLuckyLeading = m_currentQuery.startsWith(u' ');
   m_currentQuery = text;
   const bool nextLucky = isLuckyOnboarding();
+  const bool nextLuckyLeading = text.startsWith(u' ');
   if (nextLucky != m_isLuckyOnboarding) {
     m_isLuckyOnboarding = nextLucky;
     emit emptyStateChanged();
+  }
+  if (nextLuckyLeading && !wasLuckyLeading) {
+    if (auto *nav = context() ? context()->navigation.get() : nullptr) {
+      nav->requestVisualEffect(QStringLiteral("bang"), browserIconImage(BrowserIconId::LuckySearch, true));
+    }
   }
 
   updateGoogleLuckyQueryPrefetch(context()->services->browserExtension(), m_tab.browserId, text);

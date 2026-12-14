@@ -318,6 +318,13 @@ void BrowserTabsViewHost::toggleSearchMode() {
   m_reloadTimer.stop();
   syncSections(m_lastSuggestions, false);
   if (model()->rowCount() == 0) { setActions(emptyActionPanel()); }
+  if (auto *nav = context() ? context()->navigation.get() : nullptr) {
+    nav->requestVisualEffect(
+        QStringLiteral("bang"),
+        m_searchMode == SearchMode::WebSearch
+            ? browserIconImage(BrowserIconId::WebSearch, true)
+            : ImageURL(BuiltinIcon::AppWindowSidebarLeft).setBackgroundTint(SemanticColor::Red));
+  }
 }
 
 void BrowserTabsViewHost::clearSearchWithToast() {
@@ -403,15 +410,28 @@ void BrowserTabsViewHost::updatePlaceholder() {
 }
 
 void BrowserTabsViewHost::textChanged(const QString &text) {
+  const bool wasLuckyLeading = (m_searchMode == SearchMode::WebSearch) && m_currentQuery.startsWith(u' ');
   m_currentQuery = text;
   const bool nextLuckyOnboarding =
       (m_searchMode == SearchMode::WebSearch && !text.isEmpty() && text.trimmed().isEmpty());
-  const bool wasLuckyLeading = m_currentQuery.startsWith(u' ');
-  Q_UNUSED(wasLuckyLeading);
+  const bool nextLuckyLeading = (m_searchMode == SearchMode::WebSearch) && text.startsWith(u' ');
+  const bool nextExplicitBang =
+      (m_searchMode == SearchMode::WebSearch) && text.trimmed().startsWith(u'!');
+  const bool enteredBang = (nextLuckyLeading && !wasLuckyLeading) || (nextExplicitBang && !m_wasExplicitBang);
+  m_wasExplicitBang = nextExplicitBang;
 
   if (nextLuckyOnboarding != m_isLuckyOnboarding) {
     m_isLuckyOnboarding = nextLuckyOnboarding;
     emit emptyStateChanged();
+  }
+
+  if (enteredBang) {
+    if (auto *nav = context() ? context()->navigation.get() : nullptr) {
+      nav->requestVisualEffect(QStringLiteral("bang"),
+                               browserIconImage(nextLuckyLeading ? BrowserIconId::LuckySearch
+                                                                 : BrowserIconId::WebOpenUrl,
+                                                true));
+    }
   }
 
   updatePlaceholder();

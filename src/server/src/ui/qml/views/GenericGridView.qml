@@ -63,6 +63,27 @@ Item {
 
     readonly property bool _empty: listView.count === 0
     readonly property bool _awaitingData: root.cmdModel && root.cmdModel.awaitingData === true
+    readonly property LauncherPage _launcherPage: {
+        for (let item = root.parent; item; item = item.parent) {
+            const page = item as LauncherPage;
+            if (page)
+                return page;
+        }
+        return null;
+    }
+    readonly property bool _pageExiting: _launcherPage !== null && _launcherPage.pageDeactivating
+    readonly property bool _shouldShowEmpty: root.cmdModel !== null && root._empty && !root.suppressEmpty && !root._awaitingData
+    property bool _showEmptyState: false
+
+    on_ShouldShowEmptyChanged: {
+        if (!_pageExiting)
+            _showEmptyState = _shouldShowEmpty;
+    }
+    on_PageExitingChanged: {
+        if (!_pageExiting)
+            _showEmptyState = _shouldShowEmpty;
+    }
+    Component.onCompleted: _showEmptyState = _shouldShowEmpty
 
     readonly property real cellSize: Math.floor((root.width - horizontalPadding * 2 - cellSpacing * (columns - 1)) / columns)
 
@@ -382,7 +403,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: root._empty && !root.suppressEmpty && !root._awaitingData
+        active: root._showEmptyState
         visible: active
         sourceComponent: root.emptyViewComponent ? root.emptyViewComponent : defaultEmptyView
     }

@@ -3,7 +3,7 @@ import org.kde.layershell as LayerShell
 import Vicinae
 
 LauncherWindow {
-    shadowPadding: WindowMaterial.supportsRegionalBlur ? Config.shadowSize : 0
+    shadowPadding: WindowMaterial.supportsRegionalBlur ? Math.max(Config.shadowSize, Config.ui.bangPopEnabled ? Config.ui.bangPopOuterSplashSpread : 0) : 0
 
     LayerShell.Window.anchors: LayerShell.Window.AnchorNone
     LayerShell.Window.scope: "vicinae"

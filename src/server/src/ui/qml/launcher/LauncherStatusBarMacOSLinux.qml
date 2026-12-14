@@ -69,11 +69,11 @@ Item {
     readonly property bool _blurEnabled: Config.blurEnabled && Config.ui.statusBarBlurEnabled && root.backdrop !== null
     readonly property bool _blurActive: root._blurEnabled && root.visible && (root.Window.window?.visible ?? false) && root.backdrop.width > 0 && root.backdrop.height > 0
 
-    // Clamped backdrop region inside root.backdrop so downsampled blur never samples out-of-bounds void.
+    // Constant capture height avoids reallocating GPU blur textures on every frame during compact morph.
     readonly property real _capW: root.backdrop ? Math.max(1, root.backdrop.width) : Math.max(1, root.width - 2 * root.inset)
     readonly property real _capTop: root.backdrop ? (root.barTopY >= 0 ? root.barTopY : root.backdrop.height - (root.height - root.inset)) : 0
-    readonly property real _capY: root.backdrop ? Math.max(0, _capTop - root.backdropPad) : 0
-    readonly property real _capH: root.backdrop ? Math.max(1, Math.min(root.backdrop.height - _capY, (_capTop - _capY) + (root.height - root.inset))) : Math.max(1, root.height + root.backdropPad)
+    readonly property real _capH: root.backdrop ? Math.max(1, Math.min(root.backdrop.height, (root.height - root.inset) + root.backdropPad)) : Math.max(1, root.height + root.backdropPad)
+    readonly property real _capY: root.backdrop ? Math.max(0, Math.min(root.backdrop.height - root._capH, _capTop - root.backdropPad)) : 0
     readonly property real _blurX: root.inset
     readonly property real _blurY: (root.height - root.inset) - root._capH
 
@@ -143,15 +143,15 @@ Item {
     ShaderEffectSource {
         id: statusBarBlurMask
         visible: false
-        live: true
+        live: root._blurActive
         hideSource: true
-        sourceItem: root._blurEnabled ? statusBarBlurMaskItems : null
+        sourceItem: root._blurActive ? statusBarBlurMaskItems : null
     }
 
     // 2-pass blur matching standard LauncherStatusBar strength, cleanly masked inside pill outer borders.
     MultiEffect {
         id: blurArea
-        visible: root._blurEnabled
+        visible: root._blurActive
         x: root._blurX
         y: root._blurY
         width: root._capW
@@ -162,7 +162,7 @@ Item {
         blur: 1.0
         blurMax: 64
 
-        layer.enabled: true
+        layer.enabled: root._blurActive
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             blurEnabled: true
@@ -450,6 +450,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     availableWidth: Math.max(0, width)
                     clickable: false
+                    showIcon: !root.showSeparateMenu
                     textColor: Theme.textMuted
                 }
             }

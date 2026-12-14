@@ -382,8 +382,16 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "enabled": true,
       "speed_scale": 0.85,
       "compact_morph": { "enabled": true, "duration_ms": 250, "easing": "out_back", "blur_region_sync": "snap" },
-      "open_pop": { "duration_ms": 180, "start_scale": 0.94, "offset_y": -10 },
-      "bang_pop": { "min_scale": 0.965, "rebounce_scale": 1.022, "splash_alpha": 0.26, "fallback_color": "#ff5500" },
+      "open_pop": { "duration_ms": 180, "start_scale": 0.94, "start_opacity": 0.9, "offset_y": -10 },
+      "close_pop": { "enabled": true, "duration_ms": 110, "end_scale": 0.95, "end_opacity": 0.7, "offset_y": -6 },
+      "bang_pop": {
+        "trigger_on_bang": true,
+        "min_scale": 0.965,
+        "rebounce_scale": 1.022,
+        "splash_alpha": 0.26,
+        "outer_splash_spread": 48,
+        "fallback_color": "#ff5500"
+      },
       "page_transition": { "duration_ms": 160, "slide_distance": 24 },
       "completer_pop": { "duration_ms": 150, "start_scale": 0.9 },
       "quick_access_pop": { "duration_ms": 100, "start_scale": 0.82 }
@@ -455,12 +463,20 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.animations.compactMorph.easing == "out_back");
   CHECK(merged.animations.compactMorph.blurRegionSync == "snap");
   CHECK(merged.animations.openPop.startScale == 0.94F);
+  CHECK(merged.animations.openPop.startOpacity == 0.9F);
   CHECK(merged.animations.openPop.offsetY == -10);
+  CHECK(merged.animations.closePop.enabled);
+  CHECK(merged.animations.closePop.durationMs == 110);
+  CHECK(merged.animations.closePop.endScale == 0.95F);
+  CHECK(merged.animations.closePop.endOpacity == 0.7F);
+  CHECK(merged.animations.closePop.offsetY == -6);
   CHECK(merged.animations.bangPop.minScale == 0.965F);
   CHECK(merged.animations.bangPop.rebounceScale == 1.022F);
   CHECK(merged.animations.bangPop.splashAlpha == 0.26F);
+  CHECK(merged.animations.bangPop.outerSplashSpread == 48);
   CHECK(merged.animations.bangPop.fallbackColor == "#ff5500");
   CHECK(merged.animations.bangPop.triggerOnAlias);
+  CHECK(merged.animations.bangPop.triggerOnBang);
   CHECK(merged.animations.pageTransition.slideDistance == 24);
   CHECK(merged.animations.completerPop.startScale == 0.9F);
   CHECK(merged.animations.quickAccessPop.startScale == 0.82F);

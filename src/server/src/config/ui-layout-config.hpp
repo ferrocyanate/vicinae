@@ -550,6 +550,7 @@ struct OpenPopAnimConfig {
   bool enabled = true;
   int durationMs = 170;
   float startScale = 0.955F;
+  float startOpacity = 0.88F;
   float overshoot = 1.1F;
   int offsetY = -8;
 };
@@ -558,7 +559,24 @@ template <> struct Partial<OpenPopAnimConfig> {
   std::optional<bool> enabled;
   std::optional<int> durationMs;
   std::optional<float> startScale;
+  std::optional<float> startOpacity;
   std::optional<float> overshoot;
+  std::optional<int> offsetY;
+};
+
+struct ClosePopAnimConfig {
+  bool enabled = true;
+  int durationMs = 105;
+  float endScale = 0.955F;
+  float endOpacity = 0.72F;
+  int offsetY = -8;
+};
+
+template <> struct Partial<ClosePopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> durationMs;
+  std::optional<float> endScale;
+  std::optional<float> endOpacity;
   std::optional<int> offsetY;
 };
 
@@ -568,13 +586,15 @@ struct BangPopAnimConfig {
   bool triggerOnCompleter = true;
   bool triggerOnAiTab = true;
   bool triggerOnActivate = true;
-  float minScale = 0.972F;
-  float rebounceScale = 1.018F;
+  bool triggerOnBang = true;
+  float minScale = 0.962F;
+  float rebounceScale = 1.028F;
   int minDurationMs = 65;
   int rebounceDurationMs = 210;
-  float splashAlpha = 0.22F;
-  float borderGlowAlpha = 0.65F;
-  float shadowGlowAlpha = 0.45F;
+  float splashAlpha = 0.34F;
+  float borderGlowAlpha = 0.88F;
+  float shadowGlowAlpha = 0.85F;
+  int outerSplashSpread = 44;
   int decayDurationMs = 380;
   bool autoIconColor = true;
   std::string fallbackColor;
@@ -586,6 +606,7 @@ template <> struct Partial<BangPopAnimConfig> {
   std::optional<bool> triggerOnCompleter;
   std::optional<bool> triggerOnAiTab;
   std::optional<bool> triggerOnActivate;
+  std::optional<bool> triggerOnBang;
   std::optional<float> minScale;
   std::optional<float> rebounceScale;
   std::optional<int> minDurationMs;
@@ -593,6 +614,7 @@ template <> struct Partial<BangPopAnimConfig> {
   std::optional<float> splashAlpha;
   std::optional<float> borderGlowAlpha;
   std::optional<float> shadowGlowAlpha;
+  std::optional<int> outerSplashSpread;
   std::optional<int> decayDurationMs;
   std::optional<bool> autoIconColor;
   std::optional<std::string> fallbackColor;
@@ -639,6 +661,7 @@ struct AnimationsConfig {
   float speedScale = 1.0F;
   CompactMorphAnimConfig compactMorph;
   OpenPopAnimConfig openPop;
+  ClosePopAnimConfig closePop;
   BangPopAnimConfig bangPop;
   PageTransitionAnimConfig pageTransition;
   CompleterPopAnimConfig completerPop;
@@ -650,6 +673,7 @@ template <> struct Partial<AnimationsConfig> {
   std::optional<float> speedScale;
   std::optional<Partial<CompactMorphAnimConfig>> compactMorph;
   std::optional<Partial<OpenPopAnimConfig>> openPop;
+  std::optional<Partial<ClosePopAnimConfig>> closePop;
   std::optional<Partial<BangPopAnimConfig>> bangPop;
   std::optional<Partial<PageTransitionAnimConfig>> pageTransition;
   std::optional<Partial<CompleterPopAnimConfig>> completerPop;
@@ -709,6 +733,7 @@ VICINAE_UI_SNAKE_CASIFY(config::GridLayoutConfig);
 VICINAE_UI_SNAKE_CASIFY(config::ScrollbarLayoutConfig);
 VICINAE_UI_SNAKE_CASIFY(config::CompactMorphAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::OpenPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::ClosePopAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::BangPopAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::PageTransitionAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::CompleterPopAnimConfig);

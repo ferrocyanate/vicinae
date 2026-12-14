@@ -89,10 +89,16 @@ public:
 
   virtual std::vector<QString> argumentValues() const;
 
+  void retainUi();
+  void releaseUi();
+  void scheduleNavigationDelete();
+
   BaseView(QObject *parent = nullptr);
 
 private:
   bool m_initialized = false;
+  int m_uiRetainCount = 0;
+  bool m_navigationDeletePending = false;
   ApplicationContext *m_ctx = nullptr;
   CommandController *m_cmd = nullptr;
 

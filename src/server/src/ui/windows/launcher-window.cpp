@@ -546,7 +546,7 @@ void LauncherWindow::replayViewStack() {
   for (const auto &state : nav->viewStack()) {
     auto *bridge = dynamic_cast<ViewHostBase *>(state->sender);
     if (!bridge) continue;
-    emit commandViewPushed(bridge->qmlComponentUrl(), bridge->qmlProperties());
+    emit commandViewPushed(bridge->qmlComponentUrl(), bridge->qmlProperties(), bridge);
   }
   emit searchTextUpdated(nav->searchText());
   if (m_hasOverlay) emit overlayChanged();
@@ -609,9 +609,9 @@ void LauncherWindow::handleCurrentViewChanged() {
 
   if (!wasPopped) {
     if (wasReplaced) {
-      emit commandViewReplaced(bridge->qmlComponentUrl(), bridge->qmlProperties());
+      emit commandViewReplaced(bridge->qmlComponentUrl(), bridge->qmlProperties(), bridge);
     } else {
-      emit commandViewPushed(bridge->qmlComponentUrl(), bridge->qmlProperties());
+      emit commandViewPushed(bridge->qmlComponentUrl(), bridge->qmlProperties(), bridge);
     }
     bridge->loadInitialData();
   } else {
@@ -1065,6 +1065,14 @@ void LauncherWindow::updateLayerShellProps() {
 
 NavigationController *LauncherWindow::nav() const { return m_ctx.navigation.get(); }
 
+void LauncherWindow::retainViewHost(QObject *host) {
+  if (auto *view = qobject_cast<BaseView *>(host)) view->retainUi();
+}
+
+void LauncherWindow::releaseViewHost(QObject *host) {
+  if (auto *view = qobject_cast<BaseView *>(host)) view->releaseUi();
+}
+
 QColor LauncherWindow::resolveIconAccent(const QString &sourceUrl) const {
   if (sourceUrl.isEmpty()) return {};
   return resolveAccentColor(ImageURL(sourceUrl));
@@ -1102,6 +1110,7 @@ void LauncherWindow::triggerBangPop(const QString &kind, const ImageURL &icon, b
                                     const QColor &overrideColor) {
   const auto &animCfg = m_ctx.services->config()->value().launcherWindow.layout.animations;
   if (!animCfg.enabled || !animCfg.bangPop.enabled) return;
+  if (kind == QLatin1String("bang") && !animCfg.bangPop.triggerOnBang) return;
 
   if (!errorShake && m_bangPopCooldown.isValid() && m_bangPopCooldown.elapsed() < 90) {
     return;

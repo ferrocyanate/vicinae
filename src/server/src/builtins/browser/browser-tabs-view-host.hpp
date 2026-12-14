@@ -103,5 +103,6 @@ private:
   QString m_currentScopeId;
   QString m_currentQuery;
   bool m_isLuckyOnboarding = false;
+  bool m_wasExplicitBang = false;
   std::vector<WebSuggestion> m_lastSuggestions;
 };

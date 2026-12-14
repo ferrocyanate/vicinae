@@ -174,12 +174,11 @@ void NavigationController::confirmAlert(const QString &title, const QString &des
 void NavigationController::clearSearchText() { setSearchText(""); }
 
 NavigationController::ViewState::~ViewState() {
-  // Defer deletion so the C++ host outlives StackView's QML item cleanup.
-  // StackView items have JavaScriptOwnership and are GC'd non-deterministically;
-  // a plain deleteLater() can destroy the host first, causing QML bindings to
-  // re-evaluate with a null reference.
-  auto *s = sender;
-  QTimer::singleShot(0, s, [s]() { s->deleteLater(); });
+  // Defer deletion until both StackView transition/removal and QML cleanup complete.
+  if (sender) {
+    sender->setCommandController(nullptr);
+    sender->scheduleNavigationDelete();
+  }
 }
 
 void NavigationController::openActionPanel() {
@@ -537,6 +536,7 @@ void NavigationController::executeActionNow(AbstractAction *action) {
     }
   }
 
+  const auto *prevTop = state->sender;
   const bool autoClose = action->autoClose();
   ImageURL effectIcon =
       (state->completer && state->completer->icon) ? state->completer->icon : action->icon().value_or(ImageURL{});
@@ -545,7 +545,10 @@ void NavigationController::executeActionNow(AbstractAction *action) {
   action->execute(&m_ctx);
 
   if (!autoClose) {
-    if (!effectIcon) {
+    if (const auto *nextState = topState();
+        nextState && nextState->sender != prevTop && nextState->navigation.icon.isValid()) {
+      effectIcon = nextState->navigation.icon;
+    } else if (!effectIcon) {
       if (const auto *nextState = topState()) { effectIcon = nextState->navigation.icon; }
     }
     emit visualEffectRequested(QStringLiteral("activate"), effectIcon);

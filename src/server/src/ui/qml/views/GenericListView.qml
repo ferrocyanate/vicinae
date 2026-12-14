@@ -33,6 +33,27 @@ Item {
     readonly property bool _showDetail: root.detailComponent !== null && root.detailVisible
     readonly property bool _empty: listView.count === 0
     readonly property bool _awaitingData: root.listModel && root.listModel.awaitingData === true
+    readonly property LauncherPage _launcherPage: {
+        for (let item = root.parent; item; item = item.parent) {
+            const page = item as LauncherPage;
+            if (page)
+                return page;
+        }
+        return null;
+    }
+    readonly property bool _pageExiting: _launcherPage !== null && _launcherPage.pageDeactivating
+    readonly property bool _shouldShowEmpty: root.listModel !== null && root._empty && !root.suppressEmpty && !root._awaitingData
+    property bool _showEmptyState: false
+
+    on_ShouldShowEmptyChanged: {
+        if (!_pageExiting)
+            _showEmptyState = _shouldShowEmpty;
+    }
+    on_PageExitingChanged: {
+        if (!_pageExiting)
+            _showEmptyState = _shouldShowEmpty;
+    }
+    Component.onCompleted: _showEmptyState = _shouldShowEmpty
 
     // When true, GenericListView auto-wires common model signals:
     //  - onModelReset → selectFirst + setSelectedIndex
@@ -286,7 +307,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: root._empty && !root.suppressEmpty && !root._awaitingData
+        active: root._showEmptyState
         visible: active
         sourceComponent: root.emptyViewComponent ? root.emptyViewComponent : defaultEmptyView
     }
