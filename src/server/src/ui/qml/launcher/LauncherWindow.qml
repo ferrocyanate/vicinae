@@ -92,18 +92,6 @@ LauncherWindowBase {
     property bool _expandMorphArmed: false
     property bool _closingHidePending: false
     property bool _openPopPending: false
-    readonly property real _closeProgress: {
-        if (!root._closingHidePending)
-            return 0.0;
-        const oSpan = 1.0 - Config.ui.closePopEndOpacity;
-        if (oSpan > 0.05)
-            return Math.max(0, Math.min(1, (1.0 - root._openOpacity) / oSpan));
-        const sSpan = Math.abs(1.0 - Config.ui.closePopEndScale);
-        if (sSpan > 0.004)
-            return Math.max(0, Math.min(1, Math.abs(1.0 - root._openScale) / sSpan));
-        return 0.0;
-    }
-    readonly property real _closeInnerFade: root._closingHidePending ? Math.max(0.25, 1.0 - root._closeProgress * 0.75) : 1.0
 
     function _startArmedOpenPop() {
         if (!root._openPopPending)
@@ -214,7 +202,8 @@ LauncherWindowBase {
         onFinished: {
             if (!root._closingHidePending)
                 return;
-            root._closingHidePending = false;
+            if (!root.visible)
+                root._closingHidePending = false;
             Launcher.finishCloseHide();
         }
         NumberAnimation {
@@ -453,7 +442,7 @@ LauncherWindowBase {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root._showingBody
-                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0)) * root._closeInnerFade
+                    opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
 
                     readonly property LauncherStatusBarMacOSLinux _macBar: floatingStatusBar.item as LauncherStatusBarMacOSLinux
                     readonly property bool _pillCutoutCapable: Config.ui.macOSStyle && root.appearance.floatingStatusBar && root.contentEffect !== null
@@ -626,7 +615,7 @@ LauncherWindowBase {
         Loader {
             id: floatingStatusBar
             visible: root._expandProgress > 0.05 && !Launcher.hasOverlay && (root.pageFooter !== null || Launcher.statusBarVisible)
-            opacity: Math.max(0, Math.min(1, root._expandProgress * 2.5)) * root._closeInnerFade
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 2.5))
             x: 0
             y: root._morphHInt - height
             width: parent.width
@@ -658,7 +647,6 @@ LauncherWindowBase {
             width: parent.width - 2 * root.appearance.contentInset
             height: root.headerHeight
             visible: root.headerVisible && !Launcher.hasOverlay
-            opacity: root._closeInnerFade
             enabled: !Launcher.alertModel.visible
             active: root.pageHeader === null
             sourceComponent: root.searchBarComponent
@@ -693,7 +681,7 @@ LauncherWindowBase {
             y: root.appearance.contentInset + root.headerHeight - Math.floor(height * 0.5)
             width: parent.width - 2 * root.appearance.contentInset
             visible: Launcher.searchVisible && root._showingBody && !Launcher.hasOverlay && (root.appearance.searchDividerVisible || searchLoadingBar.visualActive)
-            opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0)) * root._closeInnerFade
+            opacity: Math.max(0, Math.min(1, root._expandProgress * 5.0))
             loading: Launcher.isLoading
             dividerVisible: root.appearance.searchDividerVisible
         }
