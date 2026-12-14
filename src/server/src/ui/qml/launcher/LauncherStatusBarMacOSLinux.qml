@@ -346,7 +346,7 @@ Item {
                             centerX: toastBloomShape.glowH * 0.5
                             centerY: toastBloomShape.glowH * 0.5
                             centerRadius: toastBloomShape.glowH * 0.5
-                            focalX: toastBloomShape.glowH * 0.24
+                            focalX: toastBloomShape.glowH * 0.32
                             focalY: toastBloomShape.glowH * 0.5
                             focalRadius: 0
 
@@ -355,16 +355,20 @@ Item {
                                 color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha)
                             }
                             GradientStop {
-                                position: 0.40
-                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.66)
+                                position: 0.28
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.72)
                             }
                             GradientStop {
-                                position: 0.72
-                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.22)
+                                position: 0.58
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.28)
+                            }
+                            GradientStop {
+                                position: 0.82
+                                color: Config.withAlpha(toast.stateColor, Config.ui.toastGlowPeakAlpha * 0.06)
                             }
                             GradientStop {
                                 position: 1.0
-                                color: "transparent"
+                                color: Config.withAlpha(toast.stateColor, 0.0)
                             }
                         }
 

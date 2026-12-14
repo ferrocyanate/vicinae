@@ -22,31 +22,52 @@ Popup {
     popupType: nativeWindow ? Popup.Window : Popup.Item
     padding: 1
 
-    onAboutToShow: if (popupMaterial.macImpl)
-        // qmllint disable missing-property
-        popupMaterial.macImpl.animateIn(root.animationAnchorX, root.animationAnchorY)
-    onAboutToHide: if (popupMaterial.macImpl)
-        popupMaterial.macImpl.animateOut(root.animationAnchorX, root.animationAnchorY)
-    // qmllint enable missing-property
+    function _syncTransformOrigin(): void {
+        const host = root.contentItem ? (root.contentItem.parent as Item) : null;
+        if (!host)
+            return;
+        if (root.animationAnchorX <= 0.25)
+            host.transformOrigin = root.animationAnchorY >= 0.75 ? Item.BottomLeft : (root.animationAnchorY <= 0.25 ? Item.TopLeft : Item.Left);
+        else if (root.animationAnchorX >= 0.75)
+            host.transformOrigin = root.animationAnchorY >= 0.75 ? Item.BottomRight : (root.animationAnchorY <= 0.25 ? Item.TopRight : Item.Right);
+        else
+            host.transformOrigin = root.animationAnchorY >= 0.75 ? Item.Bottom : (root.animationAnchorY <= 0.25 ? Item.Top : Item.Center);
+    }
 
-    enter: root.isNativeWindow || !root.itemAnimationEnabled ? null : _itemEnter
-    exit: root.hasNativeAnimation ? _holdExit : (root.isNativeWindow || !root.itemAnimationEnabled ? null : _itemExit)
+    onAboutToShow: {
+        root._syncTransformOrigin();
+        if (popupMaterial.macImpl)
+            // qmllint disable missing-property
+            popupMaterial.macImpl.animateIn(root.animationAnchorX, root.animationAnchorY);
+            // qmllint enable missing-property
+    }
+    onAboutToHide: {
+        root._syncTransformOrigin();
+        if (popupMaterial.macImpl)
+            // qmllint disable missing-property
+            popupMaterial.macImpl.animateOut(root.animationAnchorX, root.animationAnchorY);
+            // qmllint enable missing-property
+    }
+
+    enter: root.isNativeWindow || !root.itemAnimationEnabled || !Config.ui.popoverPopEnabled || Config.ui.popoverPopOpenDurationMs <= 0 ? null : _itemEnter
+    exit: root.hasNativeAnimation ? _holdExit : (root.isNativeWindow || !root.itemAnimationEnabled || !Config.ui.popoverPopEnabled || Config.ui.popoverPopCloseDurationMs <= 0 ? null : _itemExit)
 
     property Transition _itemEnter: Transition {
         ParallelAnimation {
             NumberAnimation {
                 property: "opacity"
-                from: 0
+                from: Config.ui.popoverPopStartOpacity
                 to: 1
-                duration: 150
+                duration: Math.max(1, Math.round(Config.ui.popoverPopOpenDurationMs * 0.75))
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 property: "scale"
-                from: 0.95
+                from: Config.ui.popoverPopStartScale
                 to: 1
-                duration: 150
-                easing.type: Easing.OutCubic
+                duration: Config.ui.popoverPopOpenDurationMs
+                easing.type: Easing.OutBack
+                easing.overshoot: Config.ui.popoverPopOvershoot
             }
         }
     }
@@ -56,15 +77,15 @@ Popup {
             NumberAnimation {
                 property: "opacity"
                 from: 1
-                to: 0
-                duration: 100
+                to: Config.ui.popoverPopEndOpacity
+                duration: Config.ui.popoverPopCloseDurationMs
                 easing.type: Easing.InCubic
             }
             NumberAnimation {
                 property: "scale"
                 from: 1
-                to: 0.95
-                duration: 100
+                to: Config.ui.popoverPopEndScale
+                duration: Config.ui.popoverPopCloseDurationMs
                 easing.type: Easing.InCubic
             }
         }

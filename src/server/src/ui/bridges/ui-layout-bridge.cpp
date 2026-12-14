@@ -564,6 +564,9 @@ bool UiLayoutBridge::bangPopTriggerOnActivate() const {
 bool UiLayoutBridge::bangPopTriggerOnBang() const {
   return bangPopEnabled() && uiCfg().animations.bangPop.triggerOnBang;
 }
+bool UiLayoutBridge::bangPopTriggerOnLucky() const {
+  return bangPopEnabled() && uiCfg().animations.bangPop.triggerOnLucky;
+}
 qreal UiLayoutBridge::bangPopMinScale() const {
   return std::clamp<qreal>(uiCfg().animations.bangPop.minScale, 0.85, 1.0);
 }
@@ -636,4 +639,32 @@ int UiLayoutBridge::quickAccessPopDurationMs() const {
 }
 qreal UiLayoutBridge::quickAccessPopStartScale() const {
   return std::clamp<qreal>(uiCfg().animations.quickAccessPop.startScale, 0.5, 1.0);
+}
+
+bool UiLayoutBridge::popoverPopEnabled() const {
+  return animationsEnabled() && uiCfg().animations.popoverPop.enabled &&
+         (popoverPopOpenDurationMs() > 0 || popoverPopCloseDurationMs() > 0);
+}
+int UiLayoutBridge::popoverPopOpenDurationMs() const {
+  return scaledDurationMs(uiCfg().animations.popoverPop.enabled,
+                          uiCfg().animations.popoverPop.openDurationMs);
+}
+int UiLayoutBridge::popoverPopCloseDurationMs() const {
+  return scaledDurationMs(uiCfg().animations.popoverPop.enabled,
+                          uiCfg().animations.popoverPop.closeDurationMs);
+}
+qreal UiLayoutBridge::popoverPopStartScale() const {
+  return std::clamp<qreal>(uiCfg().animations.popoverPop.startScale, 0.5, 1.0);
+}
+qreal UiLayoutBridge::popoverPopEndScale() const {
+  return std::clamp<qreal>(uiCfg().animations.popoverPop.endScale, 0.5, 1.0);
+}
+qreal UiLayoutBridge::popoverPopStartOpacity() const {
+  return std::clamp<qreal>(uiCfg().animations.popoverPop.startOpacity, 0.0, 1.0);
+}
+qreal UiLayoutBridge::popoverPopEndOpacity() const {
+  return std::clamp<qreal>(uiCfg().animations.popoverPop.endOpacity, 0.0, 1.0);
+}
+qreal UiLayoutBridge::popoverPopOvershoot() const {
+  return std::clamp<qreal>(uiCfg().animations.popoverPop.overshoot, 0.0, 3.0);
 }

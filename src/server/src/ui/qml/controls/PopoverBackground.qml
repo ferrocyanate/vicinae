@@ -39,10 +39,17 @@ Item {
     }
 
     function _updateOrigin() {
-        _origin = backdrop ? bg.mapToItem(backdrop, 0, 0) : Qt.point(0, 0);
+        if (!backdrop) {
+            _origin = Qt.point(0, 0);
+            return;
+        }
+        // Compute unscaled origin from popup.parent so scale open/close animations don't shift blur capture.
+        _origin = bg.popup.parent ? bg.popup.parent.mapToItem(backdrop, bg.popup.x, bg.popup.y) : bg.mapToItem(backdrop, 0, 0);
     }
 
     onBackdropChanged: _updateOrigin()
+    onWidthChanged: _updateOrigin()
+    onHeightChanged: _updateOrigin()
     Component.onCompleted: _updateOrigin()
 
     Connections {
@@ -54,6 +61,11 @@ Item {
 
         function onYChanged() {
             bg._updateOrigin();
+        }
+
+        function onVisibleChanged() {
+            if (bg.popup.visible)
+                bg._updateOrigin();
         }
     }
 

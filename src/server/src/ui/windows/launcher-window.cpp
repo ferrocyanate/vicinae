@@ -46,6 +46,8 @@
 #include "ui/views/base-view.hpp"
 #include "ui/action-panel/action-panel-state.hpp"
 #include <QCursor>
+#include <QFile>
+#include <QIODevice>
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -1109,16 +1111,16 @@ QColor LauncherWindow::resolveIconAccent(const QString &sourceUrl) const {
 }
 
 QColor LauncherWindow::resolveAccentColor(const ImageURL &url) const {
-  if (!url.isValid()) return {};
+  if (url.type() == ImageURLType::Invalid) return {};
 
   const auto &theme = ThemeService::instance().theme();
   if (auto bg = url.backgroundTint()) {
     const QColor c = theme.resolve(*bg);
-    if (c.isValid() && c.hsvSaturation() >= 38) return c;
+    if (c.isValid() && c.hsvSaturation() >= 22) return c;
   }
   if (auto fill = url.fillColor()) {
     const QColor c = theme.resolve(*fill);
-    if (c.isValid() && c.hsvSaturation() >= 38) return c;
+    if (c.isValid() && c.hsvSaturation() >= 22) return c;
   }
 
   const bool darkTheme = !theme.isLight();
@@ -1128,7 +1130,29 @@ QColor LauncherWindow::resolveAccentColor(const ImageURL &url) const {
   }
 
   QColor extracted;
-  if (const auto frame = ImageRendering::cachedFrame(url)) {
+  std::optional<QImage> frame = ImageRendering::cachedFrame(url);
+  if (!frame) {
+    const ImageURL resolvedUrl = url.resolved();
+    constexpr QSize kProbeSize{32, 32};
+    switch (resolvedUrl.type()) {
+    case ImageURLType::System:
+      frame = ImageRendering::renderSystemIcon(resolvedUrl.name(), kProbeSize);
+      break;
+    case ImageURLType::Local: {
+      QFile file(resolvedUrl.name());
+      if (file.open(QIODevice::ReadOnly)) {
+        frame = ImageRendering::decodeImageData(&file, kProbeSize);
+      }
+      break;
+    }
+    case ImageURLType::Emoji:
+      frame = ImageRendering::renderEmoji(resolvedUrl.name(), kProbeSize);
+      break;
+    default:
+      break;
+    }
+  }
+  if (frame && !frame->isNull()) {
     extracted = ImageAccent::extractDominantAccent(*frame, darkTheme);
     if (m_accentCache.size() >= 128) m_accentCache.clear();
     m_accentCache.insert(key, extracted);
@@ -1141,8 +1165,10 @@ void LauncherWindow::triggerBangPop(const QString &kind, const ImageURL &icon, b
   const auto &animCfg = m_ctx.services->config()->value().launcherWindow.layout.animations;
   if (!animCfg.enabled || !animCfg.bangPop.enabled) return;
   if (kind == QLatin1String("bang") && !animCfg.bangPop.triggerOnBang) return;
+  if (kind == QLatin1String("lucky") && !animCfg.bangPop.triggerOnLucky) return;
 
-  if (!errorShake && m_bangPopCooldown.isValid() && m_bangPopCooldown.elapsed() < 90) {
+  if (!errorShake && kind == m_lastBangKind && m_bangPopCooldown.isValid() &&
+      m_bangPopCooldown.elapsed() < 90) {
     return;
   }
   m_bangPopCooldown.restart();

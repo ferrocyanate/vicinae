@@ -386,6 +386,7 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       "close_pop": { "enabled": true, "duration_ms": 110, "end_scale": 0.95, "end_opacity": 0.7, "offset_y": -6 },
       "bang_pop": {
         "trigger_on_bang": true,
+        "trigger_on_lucky": false,
         "min_scale": 0.965,
         "rebounce_scale": 1.022,
         "splash_alpha": 0.26,
@@ -396,7 +397,17 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
       },
       "page_transition": { "duration_ms": 160, "slide_distance": 24 },
       "completer_pop": { "duration_ms": 150, "start_scale": 0.9 },
-      "quick_access_pop": { "duration_ms": 100, "start_scale": 0.82 }
+      "quick_access_pop": { "duration_ms": 100, "start_scale": 0.82 },
+      "popover_pop": {
+        "enabled": true,
+        "open_duration_ms": 140,
+        "close_duration_ms": 80,
+        "start_scale": 0.91,
+        "end_scale": 0.92,
+        "start_opacity": 0.2,
+        "end_opacity": 0.05,
+        "overshoot": 1.25
+      }
     }
   })json";
 
@@ -405,6 +416,10 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   REQUIRE_FALSE(readErr);
 
   config::UiLayoutConfig defaults;
+  CHECK(defaults.animations.bangPop.triggerOnLucky);
+  CHECK(defaults.animations.popoverPop.enabled);
+  CHECK(defaults.animations.popoverPop.openDurationMs == 155);
+  CHECK(defaults.animations.popoverPop.closeDurationMs == 95);
   std::string mergedBuf;
   REQUIRE_FALSE(glz::write_json(glz::merge{defaults, patch}, mergedBuf));
 
@@ -481,9 +496,18 @@ TEST_CASE("UiLayoutConfig partial JSON overrides preserve defaults via snake_cas
   CHECK(merged.animations.bangPop.splashSpread == 0.9F);
   CHECK(merged.animations.bangPop.triggerOnAlias);
   CHECK(merged.animations.bangPop.triggerOnBang);
+  CHECK_FALSE(merged.animations.bangPop.triggerOnLucky);
   CHECK(merged.animations.pageTransition.slideDistance == 24);
   CHECK(merged.animations.completerPop.startScale == 0.9F);
   CHECK(merged.animations.quickAccessPop.startScale == 0.82F);
+  CHECK(merged.animations.popoverPop.enabled);
+  CHECK(merged.animations.popoverPop.openDurationMs == 140);
+  CHECK(merged.animations.popoverPop.closeDurationMs == 80);
+  CHECK(merged.animations.popoverPop.startScale == 0.91F);
+  CHECK(merged.animations.popoverPop.endScale == 0.92F);
+  CHECK(merged.animations.popoverPop.startOpacity == 0.2F);
+  CHECK(merged.animations.popoverPop.endOpacity == 0.05F);
+  CHECK(merged.animations.popoverPop.overshoot == 1.25F);
 }
 
 TEST_CASE("ImageAccent extracts saturated brand colors while skipping grayscale", "[ui-accent]") {

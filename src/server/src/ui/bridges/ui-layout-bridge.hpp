@@ -330,6 +330,7 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(bool bangPopTriggerOnAiTab READ bangPopTriggerOnAiTab NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnActivate READ bangPopTriggerOnActivate NOTIFY changed)
   Q_PROPERTY(bool bangPopTriggerOnBang READ bangPopTriggerOnBang NOTIFY changed)
+  Q_PROPERTY(bool bangPopTriggerOnLucky READ bangPopTriggerOnLucky NOTIFY changed)
   Q_PROPERTY(qreal bangPopMinScale READ bangPopMinScale NOTIFY changed)
   Q_PROPERTY(qreal bangPopRebounceScale READ bangPopRebounceScale NOTIFY changed)
   Q_PROPERTY(int bangPopMinDurationMs READ bangPopMinDurationMs NOTIFY changed)
@@ -356,6 +357,15 @@ class UiLayoutBridge : public QObject {
   Q_PROPERTY(bool quickAccessPopEnabled READ quickAccessPopEnabled NOTIFY changed)
   Q_PROPERTY(int quickAccessPopDurationMs READ quickAccessPopDurationMs NOTIFY changed)
   Q_PROPERTY(qreal quickAccessPopStartScale READ quickAccessPopStartScale NOTIFY changed)
+
+  Q_PROPERTY(bool popoverPopEnabled READ popoverPopEnabled NOTIFY changed)
+  Q_PROPERTY(int popoverPopOpenDurationMs READ popoverPopOpenDurationMs NOTIFY changed)
+  Q_PROPERTY(int popoverPopCloseDurationMs READ popoverPopCloseDurationMs NOTIFY changed)
+  Q_PROPERTY(qreal popoverPopStartScale READ popoverPopStartScale NOTIFY changed)
+  Q_PROPERTY(qreal popoverPopEndScale READ popoverPopEndScale NOTIFY changed)
+  Q_PROPERTY(qreal popoverPopStartOpacity READ popoverPopStartOpacity NOTIFY changed)
+  Q_PROPERTY(qreal popoverPopEndOpacity READ popoverPopEndOpacity NOTIFY changed)
+  Q_PROPERTY(qreal popoverPopOvershoot READ popoverPopOvershoot NOTIFY changed)
 
 signals:
   void changed();
@@ -672,6 +682,7 @@ public:
   bool bangPopTriggerOnAiTab() const;
   bool bangPopTriggerOnActivate() const;
   bool bangPopTriggerOnBang() const;
+  bool bangPopTriggerOnLucky() const;
   qreal bangPopMinScale() const;
   qreal bangPopRebounceScale() const;
   int bangPopMinDurationMs() const;
@@ -698,6 +709,15 @@ public:
   bool quickAccessPopEnabled() const;
   int quickAccessPopDurationMs() const;
   qreal quickAccessPopStartScale() const;
+
+  bool popoverPopEnabled() const;
+  int popoverPopOpenDurationMs() const;
+  int popoverPopCloseDurationMs() const;
+  qreal popoverPopStartScale() const;
+  qreal popoverPopEndScale() const;
+  qreal popoverPopStartOpacity() const;
+  qreal popoverPopEndOpacity() const;
+  qreal popoverPopOvershoot() const;
 
 private:
   int scaledDurationMs(bool featureEnabled, int rawMs) const;

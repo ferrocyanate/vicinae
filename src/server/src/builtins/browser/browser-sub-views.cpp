@@ -213,7 +213,7 @@ void BrowserTabSearchViewHost::textChanged(const QString &text) {
   }
   if (nextLuckyLeading && !wasLuckyLeading) {
     if (auto *nav = context() ? context()->navigation.get() : nullptr) {
-      nav->requestVisualEffect(QStringLiteral("bang"), browserIconImage(BrowserIconId::LuckySearch, true));
+      nav->requestVisualEffect(QStringLiteral("lucky"), browserIconImage(BrowserIconId::LuckySearch, true));
     }
   }
 

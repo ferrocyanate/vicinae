@@ -587,6 +587,7 @@ struct BangPopAnimConfig {
   bool triggerOnAiTab = true;
   bool triggerOnActivate = true;
   bool triggerOnBang = true;
+  bool triggerOnLucky = true;
   float minScale = 0.962F;
   float rebounceScale = 1.028F;
   int minDurationMs = 65;
@@ -609,6 +610,7 @@ template <> struct Partial<BangPopAnimConfig> {
   std::optional<bool> triggerOnAiTab;
   std::optional<bool> triggerOnActivate;
   std::optional<bool> triggerOnBang;
+  std::optional<bool> triggerOnLucky;
   std::optional<float> minScale;
   std::optional<float> rebounceScale;
   std::optional<int> minDurationMs;
@@ -660,6 +662,28 @@ template <> struct Partial<QuickAccessPopAnimConfig> {
   std::optional<float> startScale;
 };
 
+struct PopoverPopAnimConfig {
+  bool enabled = true;
+  int openDurationMs = 155;
+  int closeDurationMs = 95;
+  float startScale = 0.93F;
+  float endScale = 0.94F;
+  float startOpacity = 0.15F;
+  float endOpacity = 0.0F;
+  float overshoot = 1.15F;
+};
+
+template <> struct Partial<PopoverPopAnimConfig> {
+  std::optional<bool> enabled;
+  std::optional<int> openDurationMs;
+  std::optional<int> closeDurationMs;
+  std::optional<float> startScale;
+  std::optional<float> endScale;
+  std::optional<float> startOpacity;
+  std::optional<float> endOpacity;
+  std::optional<float> overshoot;
+};
+
 struct AnimationsConfig {
   bool enabled = true;
   float speedScale = 1.0F;
@@ -670,6 +694,7 @@ struct AnimationsConfig {
   PageTransitionAnimConfig pageTransition;
   CompleterPopAnimConfig completerPop;
   QuickAccessPopAnimConfig quickAccessPop;
+  PopoverPopAnimConfig popoverPop;
 };
 
 template <> struct Partial<AnimationsConfig> {
@@ -682,6 +707,7 @@ template <> struct Partial<AnimationsConfig> {
   std::optional<Partial<PageTransitionAnimConfig>> pageTransition;
   std::optional<Partial<CompleterPopAnimConfig>> completerPop;
   std::optional<Partial<QuickAccessPopAnimConfig>> quickAccessPop;
+  std::optional<Partial<PopoverPopAnimConfig>> popoverPop;
 };
 
 struct UiLayoutConfig {
@@ -742,6 +768,7 @@ VICINAE_UI_SNAKE_CASIFY(config::BangPopAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::PageTransitionAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::CompleterPopAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::QuickAccessPopAnimConfig);
+VICINAE_UI_SNAKE_CASIFY(config::PopoverPopAnimConfig);
 VICINAE_UI_SNAKE_CASIFY(config::AnimationsConfig);
 VICINAE_UI_SNAKE_CASIFY(config::UiLayoutConfig);
 

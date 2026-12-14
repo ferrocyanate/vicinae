@@ -12,7 +12,7 @@ ViciPopover {
 
     focus: true
     closePolicy: Popup.CloseOnPressOutside
-    itemAnimationEnabled: false
+    itemAnimationEnabled: true
 
     readonly property int _gap: Config.ui.actionPanelGap
 
@@ -24,8 +24,13 @@ ViciPopover {
 
     readonly property real _animAnchorX: root.alignLeft ? 0.0 : 1.0
     animationAnchorX: root._animAnchorX
-    animationAnchorY: 0.0
+    animationAnchorY: 1.0
 
+    onAboutToShow: stack.clear(StackView.Immediate)
+    onAboutToHide: {
+        if (root.controller.open)
+            root.controller.close();
+    }
     onActiveFocusChanged: {
         if (!activeFocus && root.controller.open)
             root.controller.close();

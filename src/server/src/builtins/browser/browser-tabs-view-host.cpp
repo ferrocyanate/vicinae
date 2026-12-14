@@ -417,7 +417,8 @@ void BrowserTabsViewHost::textChanged(const QString &text) {
   const bool nextLuckyLeading = (m_searchMode == SearchMode::WebSearch) && text.startsWith(u' ');
   const bool nextExplicitBang =
       (m_searchMode == SearchMode::WebSearch) && text.trimmed().startsWith(u'!');
-  const bool enteredBang = (nextLuckyLeading && !wasLuckyLeading) || (nextExplicitBang && !m_wasExplicitBang);
+  const bool enteredLucky = nextLuckyLeading && !wasLuckyLeading;
+  const bool enteredBang = nextExplicitBang && !m_wasExplicitBang;
   m_wasExplicitBang = nextExplicitBang;
 
   if (nextLuckyOnboarding != m_isLuckyOnboarding) {
@@ -425,12 +426,12 @@ void BrowserTabsViewHost::textChanged(const QString &text) {
     emit emptyStateChanged();
   }
 
-  if (enteredBang) {
+  if (enteredLucky || enteredBang) {
     if (auto *nav = context() ? context()->navigation.get() : nullptr) {
-      nav->requestVisualEffect(QStringLiteral("bang"),
-                               browserIconImage(nextLuckyLeading ? BrowserIconId::LuckySearch
-                                                                 : BrowserIconId::WebOpenUrl,
-                                                true));
+      const bool asBang = enteredBang || nextExplicitBang;
+      nav->requestVisualEffect(
+          asBang ? QStringLiteral("bang") : QStringLiteral("lucky"),
+          browserIconImage(asBang ? BrowserIconId::WebOpenUrl : BrowserIconId::LuckySearch, true));
     }
   }
 
