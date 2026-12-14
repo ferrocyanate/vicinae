@@ -33,8 +33,8 @@ Menu {
             property: "opacity"
             from: 1
             to: 0
-            duration: 80
-            easing.type: Easing.InCubic
+            duration: 90
+            easing.type: Easing.OutCubic
         }
     }
 

@@ -121,16 +121,14 @@ Item {
                         enabled: Config.ui.quickAccessPopEnabled
                         NumberAnimation {
                             duration: Config.ui.quickAccessPopDurationMs
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.15
+                            easing.type: Easing.OutCubic
                         }
                     }
                     Behavior on yScale {
                         enabled: Config.ui.quickAccessPopEnabled
                         NumberAnimation {
                             duration: Config.ui.quickAccessPopDurationMs
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.15
+                            easing.type: Easing.OutCubic
                         }
                     }
                 },

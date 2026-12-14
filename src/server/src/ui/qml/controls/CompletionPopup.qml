@@ -103,12 +103,62 @@ Popup {
     onSectionsChanged: if (sections.length > 0)
         internalModel.setSections(sections)
 
+    function _syncTransformOrigin(): void {
+        const host = root.contentItem ? (root.contentItem.parent as Item) : null;
+        if (!host)
+            return;
+        host.transformOrigin = root._above ? Item.Bottom : Item.Top;
+    }
+
     onAboutToShow: {
         if (showFilter) {
             filterField.text = "";
             _model.setFilter("");
         }
         _updatePlacement();
+        _syncTransformOrigin();
+    }
+    onAboutToHide: _syncTransformOrigin()
+
+    enter: (root.popupType === Popup.Window || !Config.ui.popoverPopEnabled || Config.ui.popoverPopOpenDurationMs <= 0) ? null : _dropdownEnter
+    exit: (root.popupType === Popup.Window || !Config.ui.popoverPopEnabled || Config.ui.popoverPopCloseDurationMs <= 0) ? null : _dropdownExit
+
+    property Transition _dropdownEnter: Transition {
+        ParallelAnimation {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Math.max(60, Math.round(Config.ui.popoverPopOpenDurationMs * 0.75))
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                from: 0.96
+                to: 1
+                duration: Config.ui.popoverPopOpenDurationMs
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
+
+    property Transition _dropdownExit: Transition {
+        ParallelAnimation {
+            NumberAnimation {
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Config.ui.popoverPopCloseDurationMs
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                from: 1
+                to: 0.96
+                duration: Config.ui.popoverPopCloseDurationMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
     onOpened: {
         if (showFilter) {

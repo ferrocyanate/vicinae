@@ -79,14 +79,14 @@ Popup {
                 from: 1
                 to: Config.ui.popoverPopEndOpacity
                 duration: Config.ui.popoverPopCloseDurationMs
-                easing.type: Easing.InCubic
+                easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 property: "scale"
                 from: 1
                 to: Config.ui.popoverPopEndScale
                 duration: Config.ui.popoverPopCloseDurationMs
-                easing.type: Easing.InCubic
+                easing.type: Easing.OutCubic
             }
         }
     }

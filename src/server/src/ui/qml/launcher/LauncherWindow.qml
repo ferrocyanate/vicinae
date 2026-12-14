@@ -208,21 +208,21 @@ LauncherWindowBase {
             property: "_openScale"
             to: Config.ui.closePopEndScale
             duration: Config.ui.closePopDurationMs
-            easing.type: Easing.InCubic
+            easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: root
             property: "_openY"
             to: Config.ui.closePopOffsetY
             duration: Config.ui.closePopDurationMs
-            easing.type: Easing.InCubic
+            easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: root
             property: "_openOpacity"
             to: Config.ui.closePopEndOpacity
             duration: Config.ui.closePopDurationMs
-            easing.type: Easing.InCubic
+            easing.type: Easing.OutCubic
         }
     }
 
@@ -231,7 +231,6 @@ LauncherWindowBase {
         NumberAnimation {
             target: root
             property: "_bangScale"
-            from: 1.0
             to: Config.ui.bangPopMinScale
             duration: Config.ui.bangPopMinDurationMs
             easing.type: Easing.InQuad

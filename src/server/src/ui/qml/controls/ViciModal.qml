@@ -44,14 +44,14 @@ Popup {
                 from: 1
                 to: 0
                 duration: 100
-                easing.type: Easing.InCubic
+                easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 property: "scale"
                 from: 1
                 to: 0.95
                 duration: 100
-                easing.type: Easing.InCubic
+                easing.type: Easing.OutCubic
             }
         }
     }
